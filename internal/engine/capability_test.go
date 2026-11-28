@@ -2,20 +2,6 @@ package engine
 
 import "testing"
 
-func TestCapsForAntigravitySplitsByModelFamily(t *testing.T) {
-	gemini := CapsFor("antigravity", "gemini-3.8-flash")
-	if !gemini.Tools || !gemini.RetryNoToolsOn400 || gemini.FlattenToolHistory {
-		t.Fatalf("gemini caps=%#v", gemini)
-	}
-	claude := CapsFor("antigravity", "claude-sonnet-4")
-	if claude.Tools || !claude.FlattenToolHistory || claude.RetryNoToolsOn400 {
-		t.Fatalf("claude caps=%#v", claude)
-	}
-	if !CapsFor("antigravity", "models/gemini-2.5-pro").Tools {
-		t.Fatal("models/ prefix should be tolerated")
-	}
-}
-
 func TestCapsForOpenAICompatFamily(t *testing.T) {
 	for _, eng := range []string{"custom", "aistudio", "codex"} {
 		caps := CapsFor(eng, "whatever-model")

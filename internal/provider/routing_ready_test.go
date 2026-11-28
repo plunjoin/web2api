@@ -292,8 +292,7 @@ func newTestManager(engines ...engine.Engine) *Manager {
 // 号池为空的订阅引擎（静态目录里有 gemini-2.5-flash）不能抢走 custom 的同名模型。
 func TestEmptySubscriptionEngineDoesNotClaimModel(t *testing.T) {
 	m := newTestManager(
-		&fakeEngine{name: "antigravity", ready: false, models: []string{"gemini-2.5-flash", "claude-sonnet-4-5"}},
-		&fakeEngine{name: "workbuddy", ready: false, models: []string{"gemini-2.5-flash"}},
+		&fakeEngine{name: "workbuddy", ready: false, models: []string{"gemini-2.5-flash", "claude-sonnet-4-5"}},
 		&fakeEngine{name: "custom", ready: true, models: []string{"models/gemini-2.5-flash"}},
 	)
 	eng, owned := m.pickEngine("gemini-2.5-flash")
@@ -304,11 +303,11 @@ func TestEmptySubscriptionEngineDoesNotClaimModel(t *testing.T) {
 
 func TestReadySubscriptionEngineStillClaimsModel(t *testing.T) {
 	m := newTestManager(
-		&fakeEngine{name: "antigravity", ready: true, models: []string{"gemini-2.5-flash"}},
+		&fakeEngine{name: "workbuddy", ready: true, models: []string{"gemini-2.5-flash"}},
 		&fakeEngine{name: "custom", ready: true, models: []string{"models/gemini-2.5-flash"}},
 	)
-	if eng, _ := m.pickEngine("gemini-2.5-flash"); eng == nil || eng.Name() != "antigravity" {
-		t.Fatalf("ready antigravity should keep its catalog priority, got %v", eng)
+	if eng, _ := m.pickEngine("gemini-2.5-flash"); eng == nil || eng.Name() != "workbuddy" {
+		t.Fatalf("ready workbuddy should keep its catalog priority, got %v", eng)
 	}
 }
 

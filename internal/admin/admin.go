@@ -14,7 +14,6 @@ import (
 	"sync"
 	"time"
 
-	"web2api/internal/engine/antigravity"
 	"web2api/internal/engine/codex"
 	"web2api/internal/engine/custom"
 	"web2api/internal/engine/teleagent"
@@ -225,7 +224,7 @@ func openAPISpec() map[string]any {
 		"security": []any{map[string]any{"AdminJWT": []any{}}},
 		"tags": []any{
 			map[string]any{"name": "概览", "description": "运行状态和管理台数据"},
-			map[string]any{"name": "账号", "description": "Gemini Web / AI Studio / GPT / Antigravity 等引擎号池"},
+			map[string]any{"name": "账号", "description": "Gemini Web / AI Studio / GPT / WorkBuddy 等引擎号池"},
 			map[string]any{"name": "API Key", "description": "客户端 API Key 的生命周期管理"},
 			map[string]any{"name": "用量", "description": "按 Key、引擎和模型聚合的请求用量"},
 		},
@@ -270,8 +269,8 @@ func openAPISpec() map[string]any {
 				"put": map[string]any{"tags": []string{"账号"}, "summary": "设置同名模型路由组的模式", "description": "model 为模型 ID（归一化后作为组键），mode 为 smart（默认）/ order / rotate / cheap。", "requestBody": body("RouteGroupModeInput"), "responses": map[string]any{"200": response("ok、groups、modes"), "400": response("参数错误")}},
 			},
 			"/admin/api/custom/models":            map[string]any{"post": map[string]any{"tags": []string{"账号"}, "summary": "探测第三方供应商模型列表", "description": "用 base_url + api_key 调用上游 /v1/models，添加账号前预览可用模型。", "requestBody": body("CustomProbeInput"), "responses": map[string]any{"200": response("models"), "400": response("探测失败")}}},
-			"/admin/api/oauth/{engine}/authorize": map[string]any{"post": map[string]any{"tags": []string{"账号"}, "summary": "生成订阅引擎 OAuth 授权链接", "description": "支持 codex（OpenAI）、antigravity（Google）、workbuddy（腾讯 CodeBuddy 设备授权）。返回 auth_url 供浏览器打开。", "requestBody": body("OAuthExchangeInput"), "responses": map[string]any{"200": response("session_id、auth_url"), "400": response("引擎不支持 OAuth")}}},
-			"/admin/api/oauth/{engine}/exchange":  map[string]any{"post": map[string]any{"tags": []string{"账号"}, "summary": "授权码换 token 并加号（codex/antigravity）", "description": "把浏览器回调 URL（含 code）或裸授权码回填，服务端交换 refresh_token 并入池。", "requestBody": body("OAuthExchangeInput"), "responses": map[string]any{"200": response("account"), "400": response("参数或授权错误")}}},
+			"/admin/api/oauth/{engine}/authorize": map[string]any{"post": map[string]any{"tags": []string{"账号"}, "summary": "生成订阅引擎 OAuth 授权链接", "description": "支持 codex（OpenAI）、workbuddy（腾讯 CodeBuddy 设备授权）、teleagent（天翼 AI）。返回 auth_url 供浏览器打开。", "requestBody": body("OAuthExchangeInput"), "responses": map[string]any{"200": response("session_id、auth_url"), "400": response("引擎不支持 OAuth")}}},
+			"/admin/api/oauth/{engine}/exchange":  map[string]any{"post": map[string]any{"tags": []string{"账号"}, "summary": "授权码换 token 并加号（codex/teleagent）", "description": "把浏览器回调 URL（含 code）或裸授权码回填，服务端交换 refresh_token 并入池。", "requestBody": body("OAuthExchangeInput"), "responses": map[string]any{"200": response("account"), "400": response("参数或授权错误")}}},
 			"/admin/api/oauth/{engine}/poll":      map[string]any{"post": map[string]any{"tags": []string{"账号"}, "summary": "轮询设备授权结果（workbuddy）", "description": "用户扫码/登录完成前返回 202 {pending: true}；完成后自动加号入池。", "requestBody": body("OAuthExchangeInput"), "responses": map[string]any{"200": response("account"), "202": response("pending"), "400": response("参数或授权错误")}}},
 			"/admin/api/keys": map[string]any{
 				"get":  map[string]any{"tags": []string{"API Key"}, "summary": "列出 API Key", "responses": map[string]any{"200": response("Key 列表")}},
@@ -345,7 +344,7 @@ func openAPISpec() map[string]any {
 				"GeminiCredentialsInput": map[string]any{"type": "object", "required": []string{"psid", "psidts"}, "properties": map[string]any{"psid": map[string]any{"type": "string"}, "psidts": map[string]any{"type": "string"}}},
 				"CredentialsUpdateInput": map[string]any{"type": "object", "description": "Gemini Web 传 psid/psidts；订阅引擎与 Flow 传 credentials 对象", "properties": map[string]any{"psid": map[string]any{"type": "string"}, "psidts": map[string]any{"type": "string"}, "credentials": map[string]any{"type": "object", "description": "订阅引擎凭据；Flow 为 {cookies, email?, proxy?, project_id?}"}}},
 				"AIStudioAccountInput":   map[string]any{"type": "object", "required": []string{"email", "storage_state"}, "properties": map[string]any{"email": map[string]any{"type": "string", "format": "email"}, "storage_state": map[string]any{"type": "string", "description": "storage-state.json 原文"}, "locale": map[string]any{"type": "string"}, "timezone": map[string]any{"type": "string"}, "proxy": map[string]any{"type": "string"}}},
-				"AccountInput":           map[string]any{"type": "object", "required": []string{"engine"}, "properties": map[string]any{"engine": map[string]any{"type": "string", "enum": []string{"geminiweb", "aistudio", "codex", "antigravity", "workbuddy", "teleagent", "flow", "custom"}, "description": "geminiweb=Gemini Web，aistudio=AI Studio；codex=GPT、antigravity 等为订阅引擎；flow=Google Flow 图片/视频生成；custom 为第三方 OpenAI 兼容 Key"}, "label": map[string]any{"type": "string"}, "email": map[string]any{"type": "string", "format": "email"}, "storage_state": map[string]any{"type": "string", "description": "Gemini Web / AI Studio 的 storage-state.json 原文；Flow 也可提交包含 cookies 的 storage-state.json"}, "credentials": map[string]any{"type": "object", "description": "订阅引擎：codex/antigravity 传 {refresh_token}；workbuddy 传 {token}；flow 传 {cookies, email?, proxy?, project_id?}；custom 传 {base_url, api_key, models?, proxy?}"}, "locale": map[string]any{"type": "string"}, "timezone": map[string]any{"type": "string"}, "proxy": map[string]any{"type": "string"}}},
+				"AccountInput":           map[string]any{"type": "object", "required": []string{"engine"}, "properties": map[string]any{"engine": map[string]any{"type": "string", "enum": []string{"geminiweb", "aistudio", "codex", "workbuddy", "workbuddy-ai", "teleagent", "flow", "custom"}, "description": "geminiweb=Gemini Web，aistudio=AI Studio；codex=GPT 等为订阅引擎；flow=Google Flow 图片/视频生成；custom 为第三方 OpenAI 兼容 Key"}, "label": map[string]any{"type": "string"}, "email": map[string]any{"type": "string", "format": "email"}, "storage_state": map[string]any{"type": "string", "description": "Gemini Web / AI Studio 的 storage-state.json 原文；Flow 也可提交包含 cookies 的 storage-state.json"}, "credentials": map[string]any{"type": "object", "description": "订阅引擎：codex 传 {refresh_token}；workbuddy 传 {token}；flow 传 {cookies, email?, proxy?, project_id?}；custom 传 {base_url, api_key, models?, proxy?}"}, "locale": map[string]any{"type": "string"}, "timezone": map[string]any{"type": "string"}, "proxy": map[string]any{"type": "string"}}},
 				"CustomProbeInput":       map[string]any{"type": "object", "required": []string{"base_url", "api_key"}, "properties": map[string]any{"base_url": map[string]any{"type": "string"}, "api_key": map[string]any{"type": "string"}, "proxy": map[string]any{"type": "string"}}},
 				"OAuthExchangeInput":     map[string]any{"type": "object", "required": []string{"session_id", "code"}, "properties": map[string]any{"session_id": map[string]any{"type": "string"}, "code": map[string]any{"type": "string", "description": "授权码或完整回调 URL"}, "label": map[string]any{"type": "string"}, "email": map[string]any{"type": "string"}}},
 			},
@@ -465,7 +464,7 @@ func (a *API) handleOverview(w http.ResponseWriter, r *http.Request) {
 		"version":              version.Get(),
 		"uptime_seconds":       int64(time.Since(startedAt).Seconds()),
 	}
-	// 订阅引擎就绪数（engine_codex_ready / engine_antigravity_ready / ...）
+	// 订阅引擎就绪数（engine_codex_ready / engine_workbuddy_ready / ...）
 	for name, n := range readyByEngine {
 		resp["engine_"+name+"_ready"] = n
 		resp["accounts_ready"] = resp["accounts_ready"].(int64) + n
@@ -625,7 +624,7 @@ func (a *API) handleUpdateCredentials(w http.ResponseWriter, r *http.Request) {
 		}
 		setAudit(r, "account:"+strconv.FormatInt(id, 10)+" "+acc.Label, "更新 Gemini Cookie")
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
-	case "codex", "antigravity", "workbuddy", "workbuddy-ai", "teleagent", "flow", "custom":
+	case "codex", "workbuddy", "workbuddy-ai", "teleagent", "flow", "custom":
 		var req struct {
 			Credentials json.RawMessage `json:"credentials"`
 		}
@@ -670,7 +669,7 @@ func (a *API) handleEngineMeta(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"engines": a.mgr.EngineMetaList()})
 }
 
-// handleOAuthAuthorize 生成订阅引擎授权链接（codex / antigravity）。
+// handleOAuthAuthorize 生成订阅引擎授权链接（codex / workbuddy / teleagent）。
 func (a *API) handleOAuthAuthorize(w http.ResponseWriter, r *http.Request) {
 	engineName := strings.ToLower(strings.TrimSpace(r.PathValue("engine")))
 	var req struct {
@@ -688,12 +687,6 @@ func (a *API) handleOAuthAuthorize(w http.ResponseWriter, r *http.Request) {
 	switch engineName {
 	case "codex":
 		s := codex.NewOAuthSession()
-		sess = &provider.OAuthPendingSession{
-			Engine: engineName, SessionID: s.SessionID, State: s.State,
-			CodeVerifier: s.CodeVerifier, AuthURL: s.AuthURL, Proxy: proxy, CreatedAt: time.Now(),
-		}
-	case "antigravity":
-		s := antigravity.NewOAuthSession()
 		sess = &provider.OAuthPendingSession{
 			Engine: engineName, SessionID: s.SessionID, State: s.State,
 			CodeVerifier: s.CodeVerifier, AuthURL: s.AuthURL, Proxy: proxy, CreatedAt: time.Now(),
@@ -738,7 +731,7 @@ func (a *API) handleOAuthAuthorize(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handleOAuthExchange 用授权码换 token 并直接加号入池（codex / antigravity）。
+// handleOAuthExchange 用授权码换 token 并直接加号入池（codex / teleagent）。
 func (a *API) handleOAuthExchange(w http.ResponseWriter, r *http.Request) {
 	engineName := strings.ToLower(strings.TrimSpace(r.PathValue("engine")))
 	var req struct {
@@ -783,27 +776,6 @@ func (a *API) handleOAuthExchange(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"account": acc, "email": email, "plan_type": tok.PlanType})
-	case "antigravity":
-		tok, err := antigravity.ExchangeCode(r.Context(), sess.Proxy, antigravity.ExtractCode(code), sess.CodeVerifier)
-		if err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
-			return
-		}
-		email := req.Email
-		if email == "" {
-			email = tok.Email
-		}
-		acc, err := a.mgr.AddAccountFromStorageState(provider.AccountInput{
-			Engine: "antigravity", Label: req.Label, Email: email,
-			Credentials: json.RawMessage(mustJSON(antigravity.Credentials{
-				RefreshToken: tok.RefreshToken, Email: email,
-			})),
-		})
-		if err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"account": acc, "email": email})
 	case "teleagent":
 		// 回调 URL 里直接带 token，无需换码。设备/安装指纹与 apiKey/版本由
 		// provider.addTeleAgentAccount 兜底生成（或从已读到的旧凭据合并）。

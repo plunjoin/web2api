@@ -240,8 +240,8 @@ export interface AccountLive {
   check_in?: string
 }
 
-// 引擎标识：a=Gemini Web、b=AI Studio；codex=GPT、antigravity、订阅引擎 + custom 第三方 Key。
-export type EngineName = 'geminiweb' | 'aistudio' | 'codex' | 'antigravity' | 'workbuddy' | 'workbuddy-ai' | 'teleagent' | 'flow' | 'custom'
+// 引擎标识：a=Gemini Web、b=AI Studio；codex=GPT 等订阅引擎 + custom 第三方 Key。
+export type EngineName = 'geminiweb' | 'aistudio' | 'codex' | 'workbuddy' | 'workbuddy-ai' | 'teleagent' | 'flow' | 'custom'
 
 export function canonicalEngine(engine: string): string {
   return engine === 'a' ? 'geminiweb' : engine === 'b' ? 'aistudio' : engine
@@ -264,7 +264,6 @@ export const ENGINE_LABELS: Record<string, string> = {
   aistudio: 'AI Studio',
   'workbuddy-ai': 'WorkBuddy AI',
   codex: 'GPT',
-  antigravity: 'Antigravity',
   workbuddy: 'WorkBuddy',
   teleagent: 'TeleAgent',
   flow: 'Google Flow',

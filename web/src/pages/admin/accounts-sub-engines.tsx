@@ -10,7 +10,7 @@ import { api, ApiError } from '@/lib/api'
 
 type OAuthStartResp = { engine: string; session_id: string; auth_url: string; expires_in: number; site?: string }
 
-/** OAuth 授权链接展示块（codex / antigravity / workbuddy 共用）。 */
+/** OAuth 授权链接展示块（codex / workbuddy 等共用）。 */
 function OAuthLinkBlock({ engine, url, onExpired }: { engine: string; url: string; onExpired?: () => void }) {
   return (
     <div className="space-y-2 rounded-md border bg-muted/30 p-3">
@@ -43,7 +43,7 @@ function OAuthLinkBlock({ engine, url, onExpired }: { engine: string; url: strin
   )
 }
 
-/** OAuth 授权链接式添加（codex / antigravity）。 */
+/** OAuth 授权链接式添加（codex）。 */
 export function AddOAuthEngineDialog({
   engine,
   title,
@@ -53,7 +53,7 @@ export function AddOAuthEngineDialog({
   onOpenChange,
   onDone,
 }: {
-  engine: 'codex' | 'antigravity'
+  engine: 'codex'
   title: string
   description: string
   hint: string
@@ -220,19 +220,6 @@ export function AddCodexDialog(props: Omit<Parameters<typeof AddOAuthEngineDialo
       title="添加 GPT 账号"
       description="登录 ChatGPT 账号并授权后，把浏览器跳转的 localhost 地址完整粘贴回来；也可以直接粘贴 Codex CLI 的 refresh_token。"
       hint="从 Codex CLI 的 ~/.codex/auth.json 中复制 refresh_token 字段。"
-    />
-  )
-}
-
-/** Antigravity 账号添加弹窗（Google OAuth 授权 + 粘贴 refresh_token 双模式）。 */
-export function AddAntigravityDialog(props: Omit<Parameters<typeof AddOAuthEngineDialog>[0], 'engine' | 'title' | 'description' | 'hint'>) {
-  return (
-    <AddOAuthEngineDialog
-      {...props}
-      engine="antigravity"
-      title="添加 Antigravity 账号"
-      description="登录 Google 账号并授权后，把浏览器跳转的 localhost 地址完整粘贴回来。授权范围包含 Cloud AI Companion。"
-      hint="直接粘贴 Google OAuth 的 refresh_token（需包含 cloud-platform 等 Antigravity 权限范围）。"
     />
   )
 }

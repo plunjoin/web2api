@@ -10,7 +10,7 @@
 
 ### 反复翻车的根因
 
-Codex（CC Switch）走 `/v1/responses` 时，先被收成一份共享 `ChatRequest`，再丢给 Antigravity / Custom / OpenAI 兼容上游。平台差异（非 function 工具、content=null、tool 回填 name、空 tool-only turn）有的堵在共享转换，有的堵在引擎里，补丁互相打架。
+Codex（CC Switch）走 `/v1/responses` 时，先被收成一份共享 `ChatRequest`，再丢给 Custom / OpenAI 兼容上游。平台差异（非 function 工具、content=null、tool 回填 name、空 tool-only turn）有的堵在共享转换，有的堵在引擎里，补丁互相打架。
 
 ### 目标
 
@@ -46,7 +46,6 @@ Wire 入站 (/v1/responses · /v1/chat)
 内部 IR (规范化消息 + function tools)
     ↓
 路由 (选引擎 · 查能力表 · 记 Engine)
-    ├─ Antigravity 适配 (Gemini tools · Claude 清洗)
     ├─ OpenAI 兼容适配 (content 规范化 · thought)
     └─ Custom / MiniMax (400 无工具重试)
     ↓
@@ -61,15 +60,15 @@ Wire 层只做格式互转与「不明工具类型」策略（丢弃或折成文
 
 按引擎+模型族扩展；未知项默认保守（不透传危险能力）。
 
-| 能力 | Antigravity Gemini | Antigravity Claude | Custom / MiniMax | OpenAI 兼容 |
-| --- | --- | --- | --- | --- |
-| 透传 function tools | 是 | 否（先剥） | 是，400 可降级 | 是 |
-| 非 function 工具入站 | 入口丢弃 | 入口丢弃 | 入口丢弃 | 入口丢弃 |
-| assistant content=null | 按上游 | 清洗 | 改成 `""` | 改成 `""` |
-| 空 tool-only assistant | 保留 | 去掉 | 按上游 | 按上游 |
-| function_call_output 补 name | 需要 | 需要 | 需要 | 按上游 |
-| 带 tools 的 400 重试 | 无工具再试 | 无工具再试 | 无工具再试 | 可选 |
-| 失败用量写 Engine | 是 | 是 | 是 | 是 |
+| 能力 | Custom / MiniMax | OpenAI 兼容 |
+| --- | --- | --- |
+| 透传 function tools | 是，400 可降级 | 是 |
+| 非 function 工具入站 | 入口丢弃 | 入口丢弃 |
+| assistant content=null | 改成 `""` | 改成 `""` |
+| 空 tool-only assistant | 按上游 | 按上游 |
+| function_call_output 补 name | 需要 | 按上游 |
+| 带 tools 的 400 重试 | 无工具再试 | 可选 |
+| 失败用量写 Engine | 是 | 是 |
 
 ---
 
@@ -85,7 +84,7 @@ Wire 层只做格式互转与「不明工具类型」策略（丢弃或折成文
 
 ### 阶段 2：按引擎拆适配器
 
-Antigravity / OpenAI-compat / Custom 各自 IR→上游、结果→Chat。把现在散落的 `stripChatTools`、`normalizeAssistantContent`、Claude 清洗、400 重试挪进对应适配器，共享路由不再 if 模型名。
+OpenAI-compat / Custom 各自 IR→上游、结果→Chat。把现在散落的 `stripChatTools`、`normalizeAssistantContent`、Claude 清洗、400 重试挪进对应适配器，共享路由不再 if 模型名。
 
 ### 阶段 3：契约测试矩阵
 
