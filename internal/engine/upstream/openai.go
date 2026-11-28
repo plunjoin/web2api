@@ -198,13 +198,25 @@ func (o *OpenAI) RefreshModels(ctx context.Context) []model.ModelInfo {
 		o.MarkDown(err)
 		return nil
 	}
+	// Google 的 OpenAI 兼容 /v1/models 会把 Interactions-only 智能体 ID 也列进
+	// 目录；当前网关不支持这些专用接口，保留条目只会让管理台探测触发
+	// 「This model only supports Interactions API」400。
+	models := make([]model.ModelInfo, 0, len(resp.Data))
+	for _, m := range resp.Data {
+		id := strings.ToLower(strings.TrimSpace(m.ID))
+		id = strings.TrimPrefix(id, "models/")
+		if strings.HasPrefix(id, "antigravity-preview-") || strings.HasPrefix(id, "deep-research-") {
+			continue
+		}
+		models = append(models, m)
+	}
 	o.mu.Lock()
-	o.cachedModels = resp.Data
+	o.cachedModels = models
 	o.ready = true
 	o.readyAt = time.Now()
 	o.readyErr = ""
 	o.mu.Unlock()
-	return resp.Data
+	return models
 }
 
 // ListModels 返回缓存的模型列表。
