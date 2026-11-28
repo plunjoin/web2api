@@ -62,12 +62,11 @@ func isZero(v any) bool {
 // EnginesConfig 订阅引擎 + 第三方 Key 引擎配置。
 // 每个引擎独立账号池，账号在管理台运行时增删，也可用静态种子导入。
 type EnginesConfig struct {
-	Codex       CodexConfig       `yaml:"codex"`
-	Antigravity AntigravityConfig `yaml:"antigravity"`
-	WorkBuddy   WorkBuddyConfig   `yaml:"workbuddy"`
-	TeleAgent   TeleAgentConfig   `yaml:"teleagent"`
-	Flow        FlowConfig        `yaml:"flow"`   // Google Flow 原生引擎
-	Custom      CustomConfig      `yaml:"custom"` // 第三方 OpenAI
+	Codex     CodexConfig     `yaml:"codex"`
+	WorkBuddy WorkBuddyConfig `yaml:"workbuddy"`
+	TeleAgent TeleAgentConfig `yaml:"teleagent"`
+	Flow      FlowConfig      `yaml:"flow"`   // Google Flow 原生引擎
+	Custom    CustomConfig    `yaml:"custom"` // 第三方 OpenAI
 }
 
 // CustomConfig 第三方 OpenAI 兼容供应商（base_url + api_key）。
@@ -99,21 +98,6 @@ type CodexAccountConf struct {
 	Email        string `yaml:"email"`
 }
 
-// AntigravityConfig Google Antigravity 引擎：Cloud AI Companion 订阅号。
-type AntigravityConfig struct {
-	Enabled  bool                     `yaml:"enabled"`
-	Proxy    string                   `yaml:"proxy"`
-	Accounts []AntigravityAccountConf `yaml:"accounts"`
-}
-
-// AntigravityAccountConf Antigravity 种子账号。
-type AntigravityAccountConf struct {
-	Name         string `yaml:"name"`
-	RefreshToken string `yaml:"refresh_token"`
-	Email        string `yaml:"email"`
-	ProjectID    string `yaml:"project_id"` // cloudaicompanion 项目，留空则自动 onboard
-}
-
 // WorkBuddyConfig 腾讯 CodeBuddy/WorkBuddy 引擎。
 type WorkBuddyConfig struct {
 	Enabled  bool                   `yaml:"enabled"`
@@ -137,7 +121,6 @@ type WorkBuddyAccountConf struct {
 	BaseURL      string `yaml:"base_url"`
 	Proxy        string `yaml:"proxy"`
 }
-
 
 // FlowConfig Google Flow 原生引擎（flow.google.com 图片 / 视频生成）。
 //
@@ -232,7 +215,7 @@ type ServerConfig struct {
 
 // RoutingConfig 模型路由配置。
 type RoutingConfig struct {
-	DefaultEngine   string   `yaml:"default_engine"`          // auto | geminiweb | aistudio | codex | antigravity | workbuddy | workbuddy-ai | teleagent | flow | custom
+	DefaultEngine   string   `yaml:"default_engine"`          // auto | geminiweb | aistudio | codex | workbuddy | workbuddy-ai | teleagent | flow | custom
 	GeminiWebModels []string `yaml:"engine_geminiweb_models"` // 强制走 Gemini Web 的模型名（前缀匹配）
 	AIStudioModels  []string `yaml:"engine_aistudio_models"`  // 强制走 AI Studio 的模型名（前缀匹配）
 	// EngineModels 按引擎名指定强制路由的模型（如 codex: [gpt-*]），
@@ -336,8 +319,7 @@ func Default() *Config {
 		Engines: EnginesConfig{
 			// 订阅引擎 + 第三方 Key 默认启用：管理台可直接加号，无需改 YAML 重启。
 			// 没有账号时引擎空转不接单；真正发请求仍需号池里有可用账号。
-			Codex:       CodexConfig{Enabled: true},
-			Antigravity: AntigravityConfig{Enabled: true},
+			Codex: CodexConfig{Enabled: true},
 			// base_url 留空：按账号的 site 推导（默认国服 copilot.tencent.com），
 			// 旧版写死 www.codebuddy.ai 会把新号打到已废弃的端点上。
 			WorkBuddy: WorkBuddyConfig{Enabled: true},

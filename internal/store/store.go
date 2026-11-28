@@ -21,10 +21,10 @@ type Store struct {
 }
 
 // Account 账号记录（engine=a：Gemini 网页号；engine=b：AI Studio 号；
-// 其余为订阅引擎：codex / antigravity / workbuddy）。
+// 其余为订阅引擎：codex / workbuddy 等）。
 type Account struct {
 	ID          int64  `json:"id"`
-	Engine      string `json:"engine"` // a | b | codex | antigravity | workbuddy
+	Engine      string `json:"engine"` // a | b | codex | workbuddy 等
 	Label       string `json:"label"`
 	Credentials string `json:"-"` // JSON 字符串（凭据，不对外输出）
 	Enabled     bool   `json:"enabled"`
@@ -119,7 +119,7 @@ func (s *Store) Close() error { return s.db.Close() }
 
 func (s *Store) migrate() error {
 	// 历史版本的 accounts 表带 CHECK(engine IN ('a','b')) 约束，
-	// 阻止 codex/antigravity 等新引擎写入；检测到时重建为无约束版本。
+	// 阻止 codex/workbuddy 等新引擎写入；检测到时重建为无约束版本。
 	// 注意顺序：本迁移在 CREATE TABLE 之前执行，仅用于已存在的旧表；
 	// 全新库直接由下方建表语句创建无约束版本。
 	if err := s.migrateAccountsEngineCheck(); err != nil {
