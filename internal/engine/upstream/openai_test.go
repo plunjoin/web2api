@@ -1,7 +1,10 @@
 package upstream
 
 import (
+	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -60,6 +63,33 @@ func TestEndpointVersionedBase(t *testing.T) {
 		if got := o.endpoint("/v1/chat/completions"); got != want {
 			t.Errorf("base %q: got %q want %q", base, got, want)
 		}
+	}
+}
+
+func TestRefreshModelsSkipsInteractionsOnlyAgents(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/models" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"data":[
+			{"id":"models/antigravity-preview-05-2026"},
+			{"id":"antigravity-preview-09-2026","display_name":"Antigravity Agent Preview"},
+			{"id":"ANTIGRAVITY-PREVIEW-LATEST"},
+			{"id":"Models/Deep-Research-Preview-04-2026"},
+			{"id":"gemini-3.5-flash"}
+		]}`))
+	}))
+	defer srv.Close()
+
+	o := New("t", srv.URL, "", false, 0)
+	got := o.RefreshModels(context.Background())
+	if len(got) != 1 || got[0].ID != "gemini-3.5-flash" {
+		t.Fatalf("Interactions-only agents must be excluded, got %+v", got)
+	}
+	if listed := o.ListModels(); len(listed) != 1 || listed[0].ID != "gemini-3.5-flash" {
+		t.Fatalf("cached catalog must be filtered, got %+v", listed)
 	}
 }
 
