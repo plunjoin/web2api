@@ -1,11 +1,14 @@
-v0.3.27 过滤 Google OpenAI 兼容目录中仅支持 Interactions API 的智能体条目。
+v0.3.28 修复 Flow 图片模型「不支持的图片宽高比」，并新增原生 /v1/images/generations 接口。
 
-- **模型目录过滤**：刷新 OpenAI 兼容上游的 `/v1/models` 时跳过 `antigravity-preview-*` 与 `deep-research-*` 条目，避免管理台探测或下游选模触发“This model only supports Interactions API”400。
-- **缓存与返回一致**：过滤结果同时写入模型缓存并作为刷新返回值返回；带 `models/` 前缀或大小写差异的 ID 也能正确识别。
-- **回归测试**：新增 HTTP 模拟测试，覆盖 Interactions-only 条目过滤、缓存结果与普通模型保留。
+- **画幅枚举映射修复**：Flow 图片模型目录里存的是上游枚举全名（`IMAGE_ASPECT_RATIO_LANDSCAPE_FOUR_THREE` 等），而宽高比映射函数只认剥掉前缀后的简写，于是 30 个带画幅后缀的图片模型在发出请求之前就返回「不支持的图片宽高比」，并被管理台批量检查逐个判为不可用而自动停用。现在先剥掉 `IMAGE_ASPECT_RATIO_` 前缀再匹配，目录枚举名与用户简写（`16:9`、`landscape`）都能落到同一个枚举值。
+- **原生图片生成接口**：`POST /v1/images/generations` 有两条路：目标上游自己实现了该接口就原样透传；只有「生成」能力的引擎（Google Flow 等）转为内部生成调用，返回标准 `{"created":…,"data":[{"b64_json":…}]}` 结构。原先该端点只做透传，Flow 这类引擎调用必然失败。
+- **网关扩展字段**：图片生成请求支持 `aspect_ratio`（1:1、3:4、4:3、9:16、16:9）与 `image_size`（1k、2k、4k），前者优先于 `size` 的像素折算。
+- **多模态路由修正**：多模态请求不再落到 AI Studio 兜底，改为按模型目录归属解析引擎。
+- **请求日志**：请求进入网关时先记一行 `[http] 开始 …`，路由确定后再记 `[request] 路由 …`，上游卡住时能看到入口日志。
+- **回归测试**：新增逐个断言目录中所有图片模型画幅都能解析的测试，以及图片生成接口的路径分流、画幅折算测试。
 
-升级说明：本版无需数据库迁移，拉取 `v0.3.27` 镜像或重新下载发布包后重启即可。升级前建议照常备份数据库。
+升级说明：本版无需数据库迁移，拉取 `v0.3.28` 镜像或重新下载发布包后重启即可。升级前建议照常备份数据库。升级后请在管理台重跑一次「获取模型 + 批量检查」，覆盖此前被自动停用的 30 条图片模型记录。
 
-容器镜像：ghcr.io/plunjoin/web2api:v0.3.27、ghcr.io/plunjoin/web2api:0.3.27、ghcr.io/plunjoin/web2api:latest；支持 linux/amd64、linux/arm64、linux/arm/v7。
+容器镜像：ghcr.io/plunjoin/web2api:v0.3.28、ghcr.io/plunjoin/web2api:0.3.28、ghcr.io/plunjoin/web2api:latest；支持 linux/amd64、linux/arm64、linux/arm/v7。
 
 提供 Windows、Linux、macOS 共 7 个平台发布包和 SHA256SUMS。
