@@ -44,6 +44,10 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	// 选路的 ctx，引擎把实际接单账号写回同一份跟踪状态，落库时才能读到。
 	ctx := engine.WithAccountTracking(provider.WithAttemptTrace(provider.WithSessionHint(r.Context(), sessionHintFrom(r))))
 	start := time.Now()
+	// 路由结果先记一行：上游挂住时，日志里要能看到「这个模型判给了哪个引擎」，
+	// 否则只有一条访问日志，看不出卡在哪一步。
+	s.logger.Printf("[request] 路由 model=%q engine=%q client=%q ip=%s",
+		req.Model, s.mgr.EngineForModel(req.Model), clientName(r), requestIP(r))
 
 	// 流式 SSE
 	if req.Stream {

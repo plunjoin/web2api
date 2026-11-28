@@ -253,17 +253,19 @@ func (m *Manager) chatEnginePlan(ctx context.Context, req model.ChatRequest) ([]
 		// 目录里有承接方（如第三方 Key 的 gpt-image-1）就按同名路由组排序，
 		// 并保留全部候选：首选供应商失败（账号掉线、额度用尽、上游 5xx）
 		// 时换下一位，而不是直接报错。
-		// 目录里没有时才回落到引擎B 的多模态通道。
 		if list := m.orderedServeEngines(name); len(list) > 0 {
 			return m.applyGroupRouting(name, list), req, nil
 		}
-		if eng, ok := m.engines["aistudio"]; ok {
-			if !eng.Ready() {
-				return nil, req, engine.UnavailableError(eng)
-			}
-			return []engine.Engine{eng}, req, nil
+		// 当前没有能接单的引擎。归属要按「谁声明了它」来定，而不是一律丢给
+		// aistudio：Flow 声明了 gemini-3.1-flash-image 但账号不可用时，把
+		// 请求送给不认识这个模型的 aistudio，报出来的会是与真实原因无关的
+		// 错误。resolveChatEngineCtx 按「声明归属」保留归属并返回那家引擎
+		// 的真实错误（没有引擎声明时才回落到 aistudio）。
+		eng, r, err := m.resolveChatEngineCtx(ctx, req)
+		if err != nil {
+			return nil, r, err
 		}
-		return nil, req, engine.NewModelNotFound(req.Model, m.ownershipHint(req.Model))
+		return []engine.Engine{eng}, req, nil
 	}
 
 	list := m.orderedServeEngines(name)

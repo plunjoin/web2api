@@ -99,7 +99,25 @@ func (e *Engine) generateImage(ctx context.Context, account *flowAccount, item i
 		Engine:      e.name,
 		Model:       req.Model,
 		ActualModel: item.ID,
+		Usage:       imageUsage(prompt),
 	}, nil
+}
+
+// imageUsage 返回图片生成这次请求的用量。
+//
+// 产出是图片不是文本：上游不返回 Token 数，完成数记 0，否则网关会拿
+// base64 图片的长度当文本估算（一张 1MB 的图能估出几十万 Token，按文本
+// 单价扣费）。提示词 Token 用粗略估算并标记 Estimated。
+func imageUsage(prompt string) *model.TokenUsage {
+	runes := 0
+	for range prompt {
+		runes++
+	}
+	return &model.TokenUsage{
+		PromptTokens: int64((runes + 3) / 4),
+		TotalTokens:  int64((runes + 3) / 4),
+		Estimated:    true,
+	}
 }
 
 // recaptchaToken 读取当前账号会话里的 token；导出给视频路径共用。

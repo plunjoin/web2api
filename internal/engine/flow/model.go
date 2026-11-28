@@ -75,6 +75,17 @@ var imageModels = []imageModel{
 	{ID: "gemini-3.1-flash-lite-image-three-four", DisplayName: "Nano Banana 2 Lite", ModelName: "HARBOR_SEAL", AspectRatio: "IMAGE_ASPECT_RATIO_PORTRAIT_THREE_FOUR", Upsample: ""},
 	{ID: "gemini-3.1-flash-lite-image-three-four-2k", DisplayName: "Nano Banana 2 Lite", ModelName: "HARBOR_SEAL", AspectRatio: "IMAGE_ASPECT_RATIO_PORTRAIT_THREE_FOUR", Upsample: "UPSAMPLE_IMAGE_RESOLUTION_2K"},
 	{ID: "gemini-3.1-flash-lite-image-three-four-4k", DisplayName: "Nano Banana 2 Lite", ModelName: "HARBOR_SEAL", AspectRatio: "IMAGE_ASPECT_RATIO_PORTRAIT_THREE_FOUR", Upsample: "UPSAMPLE_IMAGE_RESOLUTION_4K"},
+
+	// 裸名别名：不带画幅/分辨率后缀的通用名。
+	//
+	// 第三方 Key 目录里也有这些裸名（gemini-3.1-flash-lite-image 等），但那条
+	// 上游在本机连不通，请求会一路挂到传输超时才报错。Flow 在引擎注册顺序上
+	// 排在 custom 之前，只要它声明这些裸名，路由就会落到 Flow 而不是那条
+	// 死上游——这是视频目录里已有的做法（omni-1.1-flash / veo-3.1-lite）。
+	//
+	// 裸名不锁定画幅：画幅由请求里的 aspect_ratio 决定，缺省用方形。
+	{ID: "gemini-3.1-flash-image", DisplayName: "Nano Banana 2.1", ModelName: "BELUGA", AspectRatio: "IMAGE_ASPECT_RATIO_SQUARE", Upsample: ""},
+	{ID: "gemini-3.1-flash-lite-image", DisplayName: "Nano Banana 2 Lite", ModelName: "HARBOR_SEAL", AspectRatio: "IMAGE_ASPECT_RATIO_SQUARE", Upsample: ""},
 }
 
 var videoModels = []videoModel{

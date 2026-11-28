@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -51,8 +52,16 @@ func New(name, baseURL, apiKey string, passthrough bool, timeout time.Duration) 
 //
 // 不能用 http.Client.Timeout：它覆盖整个响应体读取，长回答的 SSE 会在
 // 到达该时长时被硬切断（表现为流式截断）。响应体读取交给请求 ctx 控制。
+//
+// 拨号超时是另一回事：连不上的上游（错误的 base_url、被墙的网络）不设
+// 拨号超时会一直等到操作系统放弃 TCP 重传，表现为「请求没反应、日志也没有」。
+// 15s 足够区分「上游慢」和「上游根本连不上」。
 func newHTTPClient(timeout time.Duration) *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.DialContext = (&net.Dialer{
+		Timeout:   15 * time.Second,
+		KeepAlive: 30 * time.Second,
+	}).DialContext
 	if timeout > 0 {
 		transport.ResponseHeaderTimeout = timeout
 	}

@@ -7,11 +7,13 @@ const mediaAPIOverview = `所有生成请求使用 Authorization: Bearer sk-...�
 
 | 用途 | AI Studio native（默认） | AI Studio upstream 且 passthrough=true |
 | --- | --- | --- |
-| 图片生成 | POST /v1/chat/completions，选择图片模型 | POST /v1/images/generations，需上游实现该接口 |
+| 图片生成 | POST /v1/images/generations（原生接口，或 POST /v1/chat/completions 选择图片模型） | POST /v1/images/generations，需上游实现该接口 |
 | 音频生成 | POST /v1/chat/completions，选择 TTS/音频模型 | POST /v1/audio/speech，需上游实现该接口 |
 | Veo 视频 | POST /v1/videos → GET /v1/videos/{id} → GET /v1/videos/{id}/content | 这三条标准视频路由仍要求 native 模式，不能当作上游视频透传使用 |
 
 native 图片和音频生成返回聊天 JSON，媒体位于 choices[0].message.content 中的 Markdown 链接，通常是 data:MIME;base64,...。图片/音频专用透传接口直接保留上游的响应结构。
+
+/v1/images/generations 两条路都通：目标上游自己实现了该接口就原样透传；没有实现（Google Flow 等只有生成能力的引擎）则转成内部生成调用，返回标准 {"created":…,"data":[{"b64_json":…}]} 结构。
 
 /v1/docs 返回可导入 Postman、Insomnia 或 Swagger UI 的 OpenAPI 3.1 JSON，无需 API Key。下面每个生成接口均提供请求字段、示例及结果读取说明。`
 
@@ -149,11 +151,13 @@ func addVideoAPIDocs(paths, schemas map[string]any) {
 
 func addMediaPassthroughDocs(paths, schemas map[string]any) {
 	schemas["ImageGenerationRequest"] = map[string]any{"type": "object", "required": []string{"model", "prompt"}, "additionalProperties": true, "properties": map[string]any{
-		"model":           map[string]any{"type": "string", "description": "配置的上游所支持的图片模型 ID；替换示例占位值。"},
+		"model":           map[string]any{"type": "string", "description": "图片模型 ID；以 GET /v1/models 的实际目录为准。"},
 		"prompt":          map[string]any{"type": "string", "description": "图片内容描述。"},
 		"n":               map[string]any{"type": "integer", "example": 1, "description": "生成数量；支持范围和默认值由上游定义。"},
 		"size":            map[string]any{"type": "string", "example": "1024x1024", "description": "图片尺寸；可用值由上游定义。"},
 		"response_format": map[string]any{"type": "string", "example": "b64_json", "description": "常见 url 或 b64_json；仅在上游支持时有效。"},
+		"aspect_ratio":    map[string]any{"type": "string", "example": "16:9", "description": "网关扩展字段：直接给宽高比（1:1、3:4、4:3、9:16、16:9），优先于 size 的折算。"},
+		"image_size":      map[string]any{"type": "string", "example": "2k", "description": "网关扩展字段：输出分辨率（1k、2k、4k），需模型名带对应后缀。"},
 	}}
 	schemas["ImageGenerationResponse"] = map[string]any{"type": "object", "additionalProperties": true, "properties": map[string]any{
 		"created": map[string]any{"type": "integer"},
@@ -166,18 +170,21 @@ func addMediaPassthroughDocs(paths, schemas map[string]any) {
 		"response_format": map[string]any{"type": "string", "example": "mp3", "description": "输出格式，如 mp3/wav/pcm；支持范围和默认值由上游定义。"},
 		"speed":           map[string]any{"type": "number", "example": 1, "description": "语速；是否支持及范围由上游定义。"},
 	}}
-	image := mediaPassthroughOperation("图片", "图片生成（upstream 专用接口）", "ImageGenerationRequest")
-	image["description"] = `前提：engine_b.enabled=true、mode=upstream、passthrough=true，且 base_url 对应的上游实现 /v1/images/generations。native 模式调用此路径返回 502；原生图片生成请使用 /v1/chat/completions。
+	image := mediaPassthroughOperation("图片", "图片生成（OpenAI 兼容）", "ImageGenerationRequest")
+	image["description"] = `两条路都通：
 
-以下为常见 OpenAI 兼容协议示例，替换模型占位值，确认上游支持 size、n 和 response_format 后使用。网关原样转发请求体，不验证或转换这些字段，也不补全默认值。
+1. 上游自己实现了 /v1/images/generations（engine_b.mode=upstream、passthrough=true，或第三方 Key 上游）——请求原样转发，响应沿用上游结构。
+2. 上游只有「生成」能力（Google Flow、AI Studio native）——网关转为内部生成调用，返回标准 {"created":…,"data":[{"b64_json":…}]} 结构；此时 size 会折算成宽高比，n 会按张数多次生成。
 
 ` + "```bash\n" + `curl http://localhost:8800/v1/images/generations \
   -H 'Authorization: Bearer sk-xxxxxxxx' \
   -H 'Content-Type: application/json' \
-  -d '{"model":"<上游图片模型ID>","prompt":"被浓雾笼罩的森林","n":1,"size":"1024x1024","response_format":"b64_json"}'
+  -d '{"model":"gemini-3.1-flash-lite-image","prompt":"被浓雾笼罩的森林","n":1,"size":"1024x1024","response_format":"b64_json"}'
 ` + "```\n" + `
-响应沿用上游结构；常见为 data[].url 或 data[].b64_json，后者需要 Base64 解码后保存图片。上游可能返回不同格式或错误。`
-	image["requestBody"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["example"] = map[string]any{"model": "<上游图片模型ID>", "prompt": "被浓雾笼罩的森林", "n": 1, "size": "1024x1024", "response_format": "b64_json"}
+响应为 data[].url 或 data[].b64_json，后者需要 Base64 解码后保存图片。原生图片生成也可以用 /v1/chat/completions（媒体在 choices[0].message.content）。
+
+画幅还可以用网关扩展字段 aspect_ratio 直接给（1:1、3:4、4:3、9:16、16:9）；Flow 的目录里也有带画幅后缀的模型名（如 gemini-3.1-flash-image-landscape），那种模型名本身就锁定了画幅。`
+	image["requestBody"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["example"] = map[string]any{"model": "gemini-3.1-flash-lite-image", "prompt": "被浓雾笼罩的森林", "n": 1, "size": "1024x1024", "response_format": "b64_json"}
 	image["responses"].(map[string]any)["200"] = map[string]any{"description": "上游图片结果（下方为常见 OpenAI 兼容结构）", "content": map[string]any{"application/json": map[string]any{"schema": map[string]any{"$ref": "#/components/schemas/ImageGenerationResponse"}, "examples": map[string]any{"base64": mediaExample("Base64 图片（内容已省略）", map[string]any{"created": 1760000000, "data": []any{map[string]any{"b64_json": "<图片Base64>"}}}), "url": mediaExample("图片 URL", map[string]any{"created": 1760000000, "data": []any{map[string]any{"url": "https://example.com/image.png"}}})}}}}
 	paths["/v1/images/generations"] = map[string]any{"post": image}
 	audio := mediaPassthroughOperation("音频", "语音生成（upstream 专用接口）", "AudioSpeechRequest")
@@ -199,7 +206,7 @@ func addMediaPassthroughDocs(paths, schemas map[string]any) {
 	for _, path := range []string{"/v1/images/{path}", "/v1/audio/{path}", "/v1/files/{path}", "/v1/embeddings/{path}"} {
 		item := paths[path].(map[string]any)
 		item["parameters"] = []any{map[string]any{"name": "path", "in": "path", "required": true, "description": "上游端点后缀，字段、方法和响应以对应上游文档为准。", "schema": map[string]any{"type": "string"}}}
-		item["post"].(map[string]any)["description"] = "仅 engine_b.mode=upstream 且 passthrough=true 可用，需上游实现对应端点。图片生成见 /v1/images/generations，语音生成见 /v1/audio/speech；native 模式媒体生成见 /v1/chat/completions。"
+		item["post"].(map[string]any)["description"] = "仅 engine_b.mode=upstream 且 passthrough=true 可用，需上游实现对应端点。图片生成见 /v1/images/generations（原生与透传都支持），语音生成见 /v1/audio/speech；native 模式媒体生成见 /v1/chat/completions。"
 	}
 }
 

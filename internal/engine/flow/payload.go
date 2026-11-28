@@ -267,11 +267,16 @@ func videoAspectRatio(aspect string) int {
 }
 
 // imageAspectRatio 把用户输入的画幅映射成上游枚举。
+//
+// 目录里的图片模型存的是上游枚举名（IMAGE_ASPECT_RATIO_LANDSCAPE 等），
+// 用户请求里给的是 16:9 / landscape 这类简写，两边都要能落到同一个枚举值。
+// 所以先剥掉上游枚举前缀再匹配。
 func imageAspectRatio(aspect string) (int, error) {
 	normalized := strings.ToUpper(strings.TrimSpace(aspect))
 	normalized = strings.ReplaceAll(normalized, "：", ":")
 	normalized = strings.ReplaceAll(normalized, "/", ":")
 	normalized = strings.ReplaceAll(normalized, " ", "")
+	normalized = strings.TrimPrefix(normalized, "IMAGE_ASPECT_RATIO_")
 	switch normalized {
 	case "16:9", "LANDSCAPE", "16:9:":
 		return aspectImageLandscape, nil

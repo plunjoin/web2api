@@ -324,6 +324,12 @@ func Launch(ctx context.Context, opts LaunchOptions) (*Browser, error) {
 	}
 	if proxy := strings.TrimSpace(opts.Proxy); proxy != "" {
 		args = append(args, "--proxy-server="+proxy)
+	} else {
+		// 不指定代理时显式关掉系统代理：Chrome/Edge 默认继承 Windows 的
+		// 系统代理设置，而那个代理常常是失效的（端口没在监听），表现成
+		// ERR_PROXY_CONNECTION_FAILED——看起来像网络不通，其实是代理
+		// 指错了地方。
+		args = append(args, "--no-proxy-server")
 	}
 	args = append(args, opts.ExtraArgs...)
 	args = append(args, "about:blank")
@@ -519,6 +525,10 @@ func (p *Page) call(ctx context.Context, method string, params any) (json.RawMes
 func (p *Page) TargetID() string { return p.targetID }
 
 // SetCookies 在当前浏览器上下文里写入 Cookie。
+//
+// Storage.setCookies 带 browserContextId 时只接受浏览器级连接——挂在页面
+// 会话（sessionId）上调用会被 Chrome 以 "browserContextId is only allowed
+// for Browser target" 拒掉。所以这里走浏览器连接，不带 sessionId。
 func (p *Page) SetCookies(ctx context.Context, browserContextID string, cookies []Cookie) error {
 	if len(cookies) == 0 {
 		return nil
@@ -527,7 +537,7 @@ func (p *Page) SetCookies(ctx context.Context, browserContextID string, cookies 
 	if browserContextID != "" {
 		params["browserContextId"] = browserContextID
 	}
-	_, err := p.call(ctx, "Storage.setCookies", params)
+	_, err := p.conn.Call(ctx, "Storage.setCookies", params, "")
 	return err
 }
 

@@ -22,6 +22,10 @@ func (s *Server) handlePassthrough(w http.ResponseWriter, r *http.Request) {
 		s.handleMusicGeneration(w, r)
 		return
 	}
+	if isImageGenerationEndpoint(r.Method, path) {
+		s.handleImageGeneration(w, r)
+		return
+	}
 	if modelID, body := passthroughModelFromBody(r); modelID != "" {
 		rw := &recordingWriter{ResponseWriter: w}
 		handled, err := s.mgr.ServeModelPassthrough(r.Context(), modelID, r.Method, path, bytes.NewReader(body), r.Header.Get("Content-Type"), rw)

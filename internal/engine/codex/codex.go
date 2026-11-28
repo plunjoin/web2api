@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -722,6 +723,13 @@ func newHTTPClient(proxyURL string, timeout time.Duration) (*http.Client, error)
 		MaxIdleConns:        8,
 		IdleConnTimeout:     90 * time.Second,
 		TLSHandshakeTimeout: 15 * time.Second,
+		// 拨不通的上游不能无限期挂着。DialContext 不设超时时，TCP 连接会一直
+		// 等到操作系统放弃（本机可达 20s 以上），表现成「请求没反应」；
+		// 15s 足够区分「上游慢」和「上游根本连不上」。
+		DialContext: (&net.Dialer{
+			Timeout:   15 * time.Second,
+			KeepAlive: 30 * time.Second,
+		}).DialContext,
 	}
 	proxyURL = strings.TrimSpace(proxyURL)
 	if proxyURL != "" {

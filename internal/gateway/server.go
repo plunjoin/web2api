@@ -9,6 +9,7 @@
 //	/api/*                     — 用户与登录 REST API
 //	/admin/api/*               — 管理 REST API（JWT + Redis 会话）
 //	GET  /v1/docs              — 对外 API OpenAPI 3.1 文档
+//	POST /v1/images/generations — OpenAI 兼容图片生成（原生透传或内部生成）
 //	/v1/images|videos|audio|files/* — 多模态透传（仅 upstream 模式引擎B）
 package gateway
 
@@ -173,13 +174,21 @@ func portOf(listen string) string {
 }
 
 // withLogging 访问日志中间件。
+//
+// 请求进来时先记一行「开始」，处理完再记一行「完成」。只记完成行的话，
+// 上游挂住的那段时间里日志是完全空的——下游看到的就是「没反应、日志也没有」。
+// 开始行让挂起的请求在日志里可见，也带上了客户端与来源 IP。
 func (s *Server) withLogging(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
+		quiet := strings.HasPrefix(r.URL.Path, "/admin")
+		if !quiet {
+			s.logger.Printf("[http] 开始 %s %s client=%q ip=%s", r.Method, r.URL.Path, clientName(r), requestIP(r))
+		}
 		next.ServeHTTP(sw, r)
 		// 管理台静态资源不打日志
-		if !strings.HasPrefix(r.URL.Path, "/admin") {
+		if !quiet {
 			s.logger.Printf("[http] %s %s %d %s ip=%s", r.Method, r.URL.Path, sw.status, time.Since(start).Round(time.Millisecond), requestIP(r))
 		}
 	})
@@ -389,6 +398,7 @@ func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 			"GET  /v1/models",
 			"GET  /v1/codex/catalog (Codex model_catalog_url)",
 			"POST /v1/responses (OpenAI Responses 兼容)",
+			"POST /v1/images/generations (OpenAI 图片生成兼容：原生透传或内部生成)",
 			"GET  /v1/accounts",
 			"GET  /admin        (管理台)",
 			"GET  /console      (用户控制台)",
