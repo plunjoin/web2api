@@ -59,3 +59,20 @@ func TestImageModelIDsUnique(t *testing.T) {
 		seen[item.ID] = true
 	}
 }
+
+// TestEveryImageModelAspectRatioResolves 确认目录里的每个图片模型都能解析出
+// 宽高比枚举。
+//
+// 这是这次线上故障的直接原因：目录存的是上游枚举全名
+// （IMAGE_ASPECT_RATIO_LANDSCAPE_FOUR_THREE），而映射函数只认剥掉前缀后的
+// 简写，于是 generateImage 在发请求之前就报「不支持的图片宽高比」，
+// 30 个图片模型被批量检查逐个判为不可用并自动停用。
+//
+// 逐个模型断言，任何一个新增的枚举名解析不了都会在这里暴露。
+func TestEveryImageModelAspectRatioResolves(t *testing.T) {
+	for _, item := range imageModels {
+		if _, err := imageAspectRatio(item.AspectRatio); err != nil {
+			t.Errorf("模型 %q 的画幅 %q 解析失败: %v", item.ID, item.AspectRatio, err)
+		}
+	}
+}
