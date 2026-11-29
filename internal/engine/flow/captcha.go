@@ -175,7 +175,7 @@ const recaptchaExecuteScript = `
     } finally {
         if (container) container.remove();
     }
-})(siteKey, requestedAction, timeoutMs)
+})
 `
 
 // enterpriseReadyScript 判断 reCAPTCHA enterprise 是否就绪。
@@ -216,7 +216,7 @@ const injectRecaptchaScript = `
         }
         (document.head || document.documentElement).appendChild(script);
     } catch (error) { finish(error); }
-}))({url, timeoutMs})
+}))
 `
 
 // CaptchaResult 是一次打码的结果。
@@ -337,10 +337,16 @@ func (p *BrowserCaptchaProvider) Token(ctx context.Context, projectID, action st
 		return CaptchaResult{}, fmt.Errorf("注入 stealth 补丁失败: %w", err)
 	}
 
-	// 打开项目页：reCAPTCHA 的 site key 是按页面绑定的，必须在 Flow 页面里求值。
-	targets := []string{
-		flowBaseURL + "/project/" + projectID,
-		flowBaseURL + "/about",
+	// 打开 Flow 应用页：reCAPTCHA 的 site key 按页面绑定，必须在已登录的应用里求值。
+	// /about 是营销落地页，不会加载 grecaptcha.enterprise。没有 project id 时
+	// 与 Bootstrap 一样走 /projects。空的 /project/ 也不要打开。
+	projectID = strings.TrimSpace(projectID)
+	targets := []string{flowBaseURL + "/projects"}
+	if projectID != "" {
+		targets = []string{
+			flowBaseURL + "/project/" + projectID,
+			flowBaseURL + "/projects",
+		}
 	}
 	var loaded bool
 	for _, target := range targets {
@@ -427,7 +433,14 @@ func (p *BrowserCaptchaProvider) injectRecaptcha(ctx context.Context, page *cdp.
 	hosts := []string{"https://www.google.com", "https://www.recaptcha.net"}
 	for _, host := range hosts {
 		url := host + "/recaptcha/enterprise.js?render=" + recaptchaSiteKey + "&trustedtypes=true"
-		script := fmt.Sprintf("%s(%s,%d)", strings.TrimSpace(injectRecaptchaScript), jsonString(url), timeout.Milliseconds())
+		payload, err := json.Marshal(map[string]any{"url": url, "timeoutMs": timeout.Milliseconds()})
+		if err != nil {
+			continue
+		}
+		// injectRecaptchaScript 是 (({url, timeoutMs}) => Promise)，本身不要自调用。
+		// 官方源码常量末尾多了 ({url, timeoutMs})，页面里这两个标识符不存在，
+		// 注入脚本会直接 ReferenceError；再拼接参数等于在调用 Promise。
+		script := strings.TrimSpace(injectRecaptchaScript) + "(" + string(payload) + ")"
 		if _, err := page.Evaluate(ctx, script, true); err != nil {
 			continue
 		}
@@ -437,11 +450,11 @@ func (p *BrowserCaptchaProvider) injectRecaptcha(ctx context.Context, page *cdp.
 
 // Fingerprint 是浏览器指纹。
 type Fingerprint struct {
-	UserAgent       string
-	AcceptLanguage  string
-	SecChUA         string
-	SecChUAMobile   string
-	SecChUAPlatform string
+	UserAgent       string `json:"user_agent"`
+	AcceptLanguage  string `json:"accept_language"`
+	SecChUA         string `json:"sec_ch_ua"`
+	SecChUAMobile   string `json:"sec_ch_ua_mobile"`
+	SecChUAPlatform string `json:"sec_ch_ua_platform"`
 }
 
 // captureFingerprint 读取页面里的浏览器指纹。
@@ -476,11 +489,10 @@ func (p *BrowserCaptchaProvider) captureFingerprint(ctx context.Context, page *c
 
 // buildExecuteScript 填充 site key / action / 超时。
 func buildExecuteScript(siteKey, action string, timeoutMS int) string {
-	script := recaptchaExecuteScript
-	script = strings.ReplaceAll(script, "siteKey", jsonString(siteKey))
-	script = strings.ReplaceAll(script, "requestedAction", jsonString(action))
-	script = strings.ReplaceAll(script, "timeoutMs", fmt.Sprintf("%d", timeoutMS))
-	return script
+	// recaptchaExecuteScript 是 (async (siteKey, requestedAction, timeoutMs) => ...)
+	// 只能在末尾传入实参。旧代码用 ReplaceAll 替换标识符，形参变成
+	// (async ("site-key", "ACTION", 25000) => ...)，会直接 SyntaxError。
+	return strings.TrimSpace(recaptchaExecuteScript) + "(" + jsonString(siteKey) + "," + jsonString(action) + "," + fmt.Sprintf("%d", timeoutMS) + ")"
 }
 
 // jsonString 把字符串编码成 JSON 字面量。

@@ -38,13 +38,30 @@ curl http://localhost:8800/v1/chat/completions \
 
 提取 Markdown 括号内的链接。若是 `data:` URI，逗号前是 MIME 等信息，逗号后是 Base64 数据，解码后保存；若是 URL，则读取对应媒体。响应可能同时包含文本和多张图片，需要逐一提取。
 
-当前原生 HTTP 聊天适配器接收 `model`、`messages`、`stream`、`temperature`、`top_p`、`max_tokens`、`user`，以及图片尺寸 `image_size`。输出模态由模型目录自动选择。`size`、`n`、`image_config`、`response_modalities` 等额外字段不会设置图片参数；尺寸只用顶层 `image_size`，不能用 OpenAI 的 `size` 代替。原生消息只提取文本，当前不能通过 `image_url` 传入参考图做编辑。
+当前原生 HTTP 聊天适配器接收 `model`、`messages`、`stream`、`temperature`、`top_p`、`max_tokens`、`user`，以及图片尺寸 `image_size` 和画幅 `aspect_ratio`。输出模态由模型目录自动选择。`n`、`image_config`、`response_modalities` 等额外字段不会设置图片参数；聊天入口的尺寸只用顶层 `image_size`，不能用 OpenAI 的 `size` 代替。原生消息只提取文本，当前不能通过 `image_url` 传入参考图做编辑。
 
 这里的 `user` 仅被 HTTP 解析，未进入生成协议；采样参数也不保证每个私有 RPC 都会编码。
 
+### Google Flow 图片模型
+
+Flow 公开目录只列出 `gemini-3.1-flash-image` 和 `gemini-3.1-flash-lite-image`。分辨率用顶层 `image_size`（`512`、`1K`、`2K`、`4K`，大小写均可），画幅用顶层 `aspect_ratio`（`16:9` / `landscape`、`9:16` / `portrait`、`1:1` / `square`、`4:3`、`3:4`）。不必再按画幅和 2K/4K 各选一条型号。旧的带后缀 ID（如 `gemini-3.1-flash-image-landscape-2k`）仍是别名；未传参数时沿用别名默认值。显式传 `1K` 或 `512` 表示不放大，即使模型名带 `-2k` / `-4k` 也不会再放大。
+
+也可走 `POST /v1/images/generations`，使用 `model`、`prompt`、`image_size`、`aspect_ratio`。部分账号没有 4K 放大权限，请先用 1K，或需要时用 2K。
+
+```json
+{
+  "model": "gemini-3.1-flash-image",
+  "prompt": "生成一张被浓雾笼罩的森林图片，气氛阴森",
+  "image_size": "1K",
+  "aspect_ratio": "16:9"
+}
+```
+
+聊天入口的等价写法是把描述放进 `messages`，并同样传 `image_size` 和 `aspect_ratio`。
+
 ### 指定输出尺寸
 
-`image_size` 放在聊天 JSON 顶层，取值 `512`、`1K`、`2K`、`4K`。K 必须大写，`4k` 会被拒绝。图片请求还需要足够大的 `max_tokens`：省略它时，本机对 `gemini-nano-banana-2.1` 的两次调用都是 HTTP 200 且正文为空；带 `max_tokens: 2048` 和 `image_size: "4K"` 的一次返回 HTTP 200、`image/jpeg`、5504×3072。
+`image_size` 放在请求 JSON 顶层，取值 `512`、`1K`、`2K`、`4K`。AI Studio 要求 K 大写，`4k` 会被拒绝；Flow 大小写均可。走 AI Studio 聊天时，图片请求还需要足够大的 `max_tokens`：省略它时，本机对 `gemini-nano-banana-2.1` 的两次调用都是 HTTP 200 且正文为空；带 `max_tokens: 2048` 和 `image_size: "4K"` 的一次返回 HTTP 200、`image/jpeg`、5504×3072。
 
 ```json
 {
@@ -61,7 +78,7 @@ curl http://localhost:8800/v1/chat/completions \
 
 | 官方参数 | 允许值 / 含义 | 网关现状 |
 | --- | --- | --- |
-| `aspect_ratio` | 1:1、2:3、3:2、3:4、4:3、4:5、5:4、9:16、16:9、21:9、1:8、8:1、1:4、4:1；具体模型取子集 | HTTP 未开放比例设置 |
+| `aspect_ratio` | 1:1、2:3、3:2、3:4、4:3、4:5、5:4、9:16、16:9、21:9、1:8、8:1、1:4、4:1；具体模型取子集 | 不是官方 `response_format.aspect_ratio`。聊天和 `/v1/images/generations` 可用顶层 `aspect_ratio`：Flow 已接入（常见 1:1、3:4、4:3、9:16、16:9） |
 | `image_size` | 512、1K、2K、4K，K 大写；具体模型取子集 | 聊天顶层 `image_size` 已接入。不是 `response_format.image_size`，也不能用 OpenAI `size` 代替。省略 `max_tokens` 时正文可能为空，2048 已出过图 |
 | `mime_type` | 参考枚举仅 image/jpeg，指南的 image/png 输出示例存在冲突 | 按实际返回的 MIME 保存，不保证指定编码 |
 | `delivery` | inline / uri | 不开放选择；把上游媒体转成 Markdown 链接 |
@@ -110,4 +127,4 @@ curl http://localhost:8800/v1/images/generations \
 
 常见响应为 `{"data":[{"b64_json":"..."}]}` 或 `{"data":[{"url":"https://..."}]}`。前者需解码后保存，后者使用返回 URL；实际响应格式以对应上游为准。
 
-在 `native` 模式调用图片专用透传路径会返回 `502`。模型可见、聊天正常均不能保证图片生成有剩余额度。
+Google Flow 与 AI Studio native 也可以走 `/v1/images/generations`：网关会转成内部生成并返回 `data[].b64_json`。只有在既不是这类可生成引擎、又未开启 upstream 透传时，调用该路径才会返回 `502`。模型可见、聊天正常均不能保证图片生成有剩余额度。

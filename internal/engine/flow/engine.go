@@ -399,10 +399,18 @@ func (e *Engine) ListModels() []model.ModelInfo {
 	return catalog
 }
 
+// HasModel 报告 Flow 是否认识这个模型 ID，包括不出现在公开目录里的
+// 画幅/分辨率别名。路由在引擎暂时不可用时仍靠它把别名判给 Flow，
+// 避免掉进 AI Studio 兜底。
+func (e *Engine) HasModel(modelName string) bool {
+	return flowRecognizesModel(modelName)
+}
+
 // HasAvailableModel 实现 engine.ModelAvailability。
+// 别名 ID（如 gemini-3.1-flash-image-landscape-4k）不在公开目录里，
+// 但仍必须能被路由到 Flow。
 func (e *Engine) HasAvailableModel(modelName string) bool {
-	want := normalizeModelID(modelName)
-	if want == "" {
+	if !flowRecognizesModel(modelName) {
 		return false
 	}
 	e.mu.RLock()
@@ -411,13 +419,8 @@ func (e *Engine) HasAvailableModel(modelName string) bool {
 		account.mu.Lock()
 		usable := account.usableLocked()
 		account.mu.Unlock()
-		if !usable {
-			continue
-		}
-		for _, item := range flowModelCatalog(e.name) {
-			if normalizeModelID(item.ID) == want {
-				return true
-			}
+		if usable {
+			return true
 		}
 	}
 	return false
@@ -510,10 +513,35 @@ func (e *Engine) setErr(err error) {
 	e.errMu.Unlock()
 }
 
-// flowModelCatalog 构造 Flow 的模型目录。
+// listedImageModel 公开目录只列出基础图片模型。
+// 画幅与分辨率改为请求参数；带后缀的旧 ID 仍可作为别名解析，但不出现在 /v1/models。
+func listedImageModel(item imageModel) bool {
+	switch normalizeModelID(item.ID) {
+	case "gemini-3.1-flash-image", "gemini-3.1-flash-lite-image":
+		return true
+	default:
+		return false
+	}
+}
+
+// flowRecognizesModel 判断 Flow 是否认识该模型（含图片/视频别名与全部基础 ID）。
+func flowRecognizesModel(modelName string) bool {
+	if _, ok := findImageModel(modelName); ok {
+		return true
+	}
+	_, ok := findVideoModel(modelName)
+	return ok
+}
+
+// flowModelCatalog 构造 Flow 的公开模型目录。
+// 只列出基础图片/视频模型；带画幅、分辨率或时长后缀的旧 ID 不出现在目录里，
+// 但仍可通过 find* / HasModel 解析，避免路由落到其他引擎。
 func flowModelCatalog(engineName string) []model.ModelInfo {
-	out := make([]model.ModelInfo, 0, len(imageModels)+len(videoModels))
+	out := make([]model.ModelInfo, 0, 2+len(listedVideoModelIDs))
 	for _, item := range imageModels {
+		if !listedImageModel(item) {
+			continue
+		}
 		out = append(out, model.ModelInfo{
 			ID:          item.ID,
 			Object:      "model",
@@ -523,7 +551,11 @@ func flowModelCatalog(engineName string) []model.ModelInfo {
 			Kind:        model.KindImage,
 		})
 	}
-	for _, item := range videoModels {
+	for _, id := range listedVideoModelIDs {
+		item, ok := findVideoModel(id)
+		if !ok {
+			continue
+		}
 		out = append(out, model.ModelInfo{
 			ID:          item.ID,
 			Object:      "model",

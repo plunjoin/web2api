@@ -139,12 +139,11 @@ func TestBuildImageChatRequestCarriesAspect(t *testing.T) {
 	}
 }
 
-// TestBuildImageChatRequestPrefersResolution 确认分辨率优先于画幅。
+// TestBuildImageChatRequestCarriesSizeAndAspect 确认分辨率与画幅同时传给引擎。
 //
-// 引擎的 applyImageRequest 按 image_size → aspect_ratio → size 的顺序取，
-// 网关这里保持同一套优先级，避免两个字段同时给出时语义打架。
-func TestBuildImageChatRequestPrefersResolution(t *testing.T) {
-	chatReq := buildImageChatRequest("gemini-3.1-flash-image-2k", "画一只猫", imageGenerationRequest{
+// 两者是独立参数，引擎分别应用，不再互相覆盖。
+func TestBuildImageChatRequestCarriesSizeAndAspect(t *testing.T) {
+	chatReq := buildImageChatRequest("gemini-3.1-flash-image", "画一只猫", imageGenerationRequest{
 		AspectRatio: "16:9",
 		ImageSize:   "2k",
 	})
@@ -158,8 +157,11 @@ func TestBuildImageChatRequestPrefersResolution(t *testing.T) {
 	if extra.ImageSize != "2k" {
 		t.Errorf("image_size = %q, want %q", extra.ImageSize, "2k")
 	}
-	if extra.AspectRatio != "" {
-		t.Errorf("给了分辨率就不该再带画幅, got %q", extra.AspectRatio)
+	if extra.AspectRatio != "16:9" {
+		t.Errorf("aspect_ratio = %q, want %q", extra.AspectRatio, "16:9")
+	}
+	if chatReq.ImageSize != "2k" {
+		t.Errorf("ChatRequest.ImageSize = %q, want 2k", chatReq.ImageSize)
 	}
 }
 

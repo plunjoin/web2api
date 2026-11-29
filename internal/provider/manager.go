@@ -1682,6 +1682,10 @@ func engineHasModel(eng engine.Engine, modelName string) bool {
 	if name == "" {
 		return false
 	}
+	// Flow 等引擎可以把画幅/分辨率别名藏在公开目录之外，同时仍认领这些 ID。
+	if declarer, ok := eng.(interface{ HasModel(string) bool }); ok {
+		return declarer.HasModel(name)
+	}
 	for _, mi := range eng.ListModels() {
 		if id := model.CanonicalModelID(mi.ID); id != "" && id == name {
 			return true

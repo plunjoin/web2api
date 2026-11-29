@@ -34,7 +34,7 @@ func (e *Engine) generateImage(ctx context.Context, account *flowAccount, item i
 	if err != nil {
 		return nil, err
 	}
-	if err := applyImageRequest(&req, item, &aspect); err != nil {
+	if err := applyImageRequest(&req, &item, &aspect); err != nil {
 		return nil, err
 	}
 
@@ -53,7 +53,12 @@ func (e *Engine) generateImage(ctx context.Context, account *flowAccount, item i
 		return nil, errors.New("flow: 图片生成响应没有可下载的图片")
 	}
 
+	// reCAPTCHA token 一次请求只能用一次。4K/2K 会先出图再走 SPrCad 放大，
+	// 若复用出图时的 token，上游会返回 PUBLIC_ERROR_UNUSUAL_ACTIVITY。
 	if item.Upsample != "" {
+		if err := e.applyCaptcha(ctx, account, actionImageGeneration); err != nil {
+			return nil, err
+		}
 		token := recaptchaToken(account)
 		upsampled, upErr := account.client.Call(ctx, boot, rpcImageUpsample,
 			[]any{strings.TrimRight(images[0].ID, "/"), upsampleResolution(item.Upsample), projectContext(boot.ProjectID, token)},
@@ -151,41 +156,99 @@ func imageAspectFromModel(item imageModel) (int, error) {
 	return imageAspectRatio(item.AspectRatio)
 }
 
-// applyImageRequest 允许请求参数覆盖模型的默认宽高比。
-func applyImageRequest(req *model.ChatRequest, item imageModel, aspect *int) error {
-	raw := strings.TrimSpace(req.ImageSize)
-	if raw == "" && len(req.Extra) > 0 {
-		var extra struct {
-			ImageSize   string `json:"image_size"`
-			AspectRatio string `json:"aspect_ratio"`
-			Size        string `json:"size"`
-		}
-		if json.Unmarshal(req.Extra, &extra) == nil {
-			raw = extra.ImageSize
-			if raw == "" {
-				raw = extra.AspectRatio
-			}
-			if raw == "" {
-				raw = extra.Size
-			}
-		}
+// applyImageRequest 用请求参数覆盖模型的默认宽高比和分辨率。
+//
+// 画幅与分辨率是彼此独立的参数，不再靠切换目录条目实现。
+// 显式的 1K/2K/4K（大小写均可）优先生效：1K 表示不放大（基础输出），
+// 即使请求的是带 -2k/-4k 后缀的旧别名（olai 常在这类 ID 上仍传 imageSize=1K）。
+// 未给分辨率时，沿用别名 ID 自带的默认放大设置。
+func applyImageRequest(req *model.ChatRequest, item *imageModel, aspect *int) error {
+	if item == nil {
+		return errors.New("flow: 缺少图片模型")
 	}
-	raw = strings.ToLower(strings.TrimSpace(raw))
-	switch raw {
-	case "", "auto":
-		return nil
-	case "1k", "2k", "4k":
-		if !strings.HasSuffix(item.ID, "-"+raw) {
-			return fmt.Errorf("flow: 模型 %s 不支持分辨率 %s", item.ID, raw)
-		}
-		return nil
-	default:
-		mapped, err := imageAspectRatio(raw)
+	size, ratio := imageRequestParams(req)
+	if ratio != "" {
+		mapped, err := imageAspectRatio(ratio)
 		if err != nil {
 			return err
 		}
 		*aspect = mapped
+	}
+	switch size {
+	case "":
 		return nil
+	case "auto":
+		return nil
+	case "512", "1k":
+		item.Upsample = ""
+		return nil
+	case "2k":
+		item.Upsample = "UPSAMPLE_IMAGE_RESOLUTION_2K"
+		return nil
+	case "4k":
+		item.Upsample = "UPSAMPLE_IMAGE_RESOLUTION_4K"
+		return nil
+	default:
+		// 有人把画幅写进 image_size（如 "16:9"）。未单独给 aspect_ratio 时按画幅解析。
+		mapped, err := imageAspectRatio(size)
+		if err != nil {
+			return fmt.Errorf("flow: 模型 %s 不支持分辨率 %s", item.ID, size)
+		}
+		if ratio == "" {
+			*aspect = mapped
+		}
+		return nil
+	}
+}
+
+// imageRequestParams 从 ChatRequest.ImageSize 与 Extra 取出分辨率和画幅。
+// 兼容 snake_case 与 olai 的 camelCase（imageSize / aspectRatio），以及 images
+// 接口里的 size（可能是 1k/2k/4k，也可能是 16:9 或 1792x1024）。
+func imageRequestParams(req *model.ChatRequest) (size, ratio string) {
+	if req == nil {
+		return "", ""
+	}
+	size = strings.TrimSpace(req.ImageSize)
+	if len(req.Extra) > 0 {
+		var extra struct {
+			ImageSize    string `json:"image_size"`
+			ImageSizeAlt string `json:"imageSize"`
+			AspectRatio  string `json:"aspect_ratio"`
+			AspectAlt    string `json:"aspectRatio"`
+			Size         string `json:"size"`
+		}
+		if json.Unmarshal(req.Extra, &extra) == nil {
+			if size == "" {
+				size = firstNonEmpty(extra.ImageSize, extra.ImageSizeAlt)
+			}
+			ratio = firstNonEmpty(extra.AspectRatio, extra.AspectAlt)
+			if leftover := strings.TrimSpace(extra.Size); leftover != "" {
+				if size == "" && isImageSizeToken(leftover) {
+					size = leftover
+				} else if ratio == "" {
+					ratio = leftover
+				}
+			}
+		}
+	}
+	return strings.ToLower(strings.TrimSpace(size)), strings.TrimSpace(ratio)
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if text := strings.TrimSpace(value); text != "" {
+			return text
+		}
+	}
+	return ""
+}
+
+func isImageSizeToken(raw string) bool {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "auto", "512", "1k", "2k", "4k":
+		return true
+	default:
+		return false
 	}
 }
 

@@ -34,6 +34,10 @@ func Decode(body []byte) (model.ChatRequest, error) {
 	if req.Model == "" {
 		req.Model = "gemini-flash"
 	}
+	// Extra 保留原始请求体，让引擎能读到 ChatRequest 结构体没有的扩展字段
+	// （aspect_ratio / imageSize 等）。ImageSize 本身已有 json 标签；camelCase
+	// 的 imageSize、以及 aspect_ratio 需要从 Extra 里取。
+	req.Extra = append(json.RawMessage(nil), body...)
 	return req, nil
 }
 

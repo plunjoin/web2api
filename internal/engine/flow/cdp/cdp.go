@@ -13,6 +13,7 @@ package cdp
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -648,8 +649,31 @@ func (p *Page) Evaluate(ctx context.Context, expression string, awaitPromise boo
 	return string(payload.Result.Value), nil
 }
 
+// Screenshot 截取当前页 PNG。
+func (p *Page) Screenshot(ctx context.Context) ([]byte, error) {
+	result, err := p.call(ctx, "Page.captureScreenshot", map[string]any{"format": "png", "fromSurface": true})
+	if err != nil {
+		return nil, err
+	}
+	var payload struct {
+		Data string `json:"data"`
+	}
+	if err := json.Unmarshal(result, &payload); err != nil {
+		return nil, fmt.Errorf("解析截图失败: %w", err)
+	}
+	decoded, err := decodeBase64(payload.Data)
+	if err != nil {
+		return nil, fmt.Errorf("解码截图失败: %w", err)
+	}
+	return decoded, nil
+}
+
 // Close 关闭页面。
 func (p *Page) Close(ctx context.Context) error {
 	_, err := p.conn.Call(ctx, "Target.closeTarget", map[string]any{"targetId": p.targetID}, "")
 	return err
+}
+
+func decodeBase64(data string) ([]byte, error) {
+	return base64.StdEncoding.DecodeString(data)
 }

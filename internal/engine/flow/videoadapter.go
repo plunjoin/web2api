@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -25,6 +26,10 @@ func (e *Engine) SubmitVideo(ctx context.Context, request engine.VideoRequest) (
 	item, ok := findVideoModel(request.Model)
 	if !ok {
 		return engine.VideoOperation{}, fmt.Errorf("%w: 模型 %q 不是 Flow 视频模型", errFlowVideo, request.Model)
+	}
+	seconds, err := applyVideoRequest(&item, request)
+	if err != nil {
+		return engine.VideoOperation{}, err
 	}
 	account, err := e.pickAccount(request.Model, engine.PolicyKindVideo)
 	if err != nil {
@@ -68,6 +73,7 @@ func (e *Engine) SubmitVideo(ctx context.Context, request engine.VideoRequest) (
 		ID:        operationID,
 		Done:      false,
 		Model:     item.ID,
+		Seconds:   strconv.Itoa(seconds),
 		CreatedAt: time.Now().UTC(),
 	}, nil
 }

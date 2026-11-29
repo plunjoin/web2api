@@ -85,9 +85,9 @@
 | `tool_choice` | `auto` / `any` / `none` / `validated` 或 allowed_tools 对象 | 内部 Tools.ToolConfig.Mode 只接受 auto / none，未实现 any / validated / allowed_tools；HTTP 未映射 |
 | `speech_config` | SpeechConfig[] 或 `{speakers: SpeechConfig[]}` | 内部 SpeechConfig 支持 VoiceName / Speakers / Mode；与官方 voice / language / speaker 形状不同，尤其没有 language 字段；HTTP 未映射 |
 | `transcription_config` | 自定义词汇、语言、逐字 / 智能模式 | 内部支持 WordTimestamps / SpeakerLabels / CustomVocabulary / LanguageCodes / SmartTranscription；与官方 mode 多态结构不同；HTTP 没有音频输入或配置映射 |
-| `video_config.task` | `text_to_video` / `image_to_video` / `reference_to_video` / `edit` / `extend` | 没有此官方对象；Veo 路由当前只支持文本生成视频 |
+| `video_config.task` | `text_to_video` / `image_to_video` / `reference_to_video` / `edit` / `extend` | 没有此官方对象。AI Studio Veo 路由当前只支持文本生成视频。Flow 另有 i2v / r2v / extend 基础型号，可用 `image_urls`；任务类型由所选模型决定 |
 | `temperature`、`top_p` | number，OpenAPI 标记 deprecated | HTTP 同名字段传入 native Config 或兼容上游；某些私有 Interaction 路径不编码它们，不保证所有模型生效 |
-| `image_config.aspect_ratio`、`image_config.image_size` | 旧图像配置，deprecated | 比例的 HTTP 字段仍未开放。尺寸用聊天顶层 `image_size`（`512`、`1K`、`2K`、`4K`，K 大写），不是这个旧对象，也不是 `response_format` |
+| `image_config.aspect_ratio`、`image_config.image_size` | 旧图像配置，deprecated | 不是这个旧对象，也不是 `response_format`。尺寸用顶层 `image_size`（`512`、`1K`、`2K`、`4K`；AI Studio 要求 K 大写，Flow 大小写均可）。Flow 还可用顶层 `aspect_ratio` 选画幅 |
 
 官方转写配置当前还保留 `adaptation_phrases`、`language_hints`、顶层 `diarization_mode`、顶层 `timestamp_granularities` 四个废弃字段。新配置把后两项放进 `mode: {type:"verbatim", ...}`，智能模式用 `mode: "smart"` 或 `{type:"smart"}`；它们全部收录在字段完整表中。
 

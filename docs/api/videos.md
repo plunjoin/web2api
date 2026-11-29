@@ -1,10 +1,41 @@
-# Veo 视频任务
+# 视频任务
 
-视频接口采用长任务模式：创建任务、轮询状态、下载内容。以下三条标准路由要求引擎 B 启用且处于 `native` 模式；`upstream` 模式不会将这三条路由转发到上游。
+视频接口采用长任务模式：创建任务、轮询状态、下载内容。`POST /v1/videos`、`GET /v1/videos/{id}`、`GET /v1/videos/{id}/content` 对 AI Studio native 与 Google Flow 都可用；`upstream` 模式不会将这三条路由转发到上游。
 
-使用前调用 `GET /v1/models`，确认实际 Veo 模型 ID，并确认账户具备生成资格和可用额度。当前只支持文本生成视频，每次一个结果；参考图、首尾帧和负向提示词等扩展字段尚未映射。
+使用前调用 `GET /v1/models`，确认实际模型 ID，并确认账户具备生成资格和可用额度。
 
-## 创建任务
+## Google Flow 公开模型
+
+Flow 公开目录只列出 13 个基础型号，画幅和时长用请求参数，不再为每种组合各加一条 ID。
+
+| 类型 | 公开型号 |
+| --- | --- |
+| 文生视频 | `veo-3.1-lite`、`veo-3.1-fast`、`veo-3.1-quality` |
+| Omni | `omni-1.1-flash`、`omni-1.2-flash` |
+| 图生视频 | `veo-3.1-lite-i2v`、`veo-3.1-fast-i2v`、`veo-3.1-quality-i2v` |
+| 首尾帧 | `veo-3.1-lite-r2v`、`veo-3.1-fast-r2v`（没有 `veo-3.1-quality-r2v`） |
+| 延长 | `veo-3.1-lite-extend`、`veo-3.1-fast-extend`、`veo-3.1-quality-extend` |
+
+画幅用 `aspect_ratio`（也可用 `aspectRatio`）：常见 `16:9` / `landscape`、`9:16` / `portrait`、`1:1` / `square`。时长用 `seconds`（别名 `duration_seconds`、`duration`）。分辨率仍用 `size` 或 `resolution`（`360p`、`720p`、`1080p`、`4k`，`4k` 的 k 小写）。省略参数时沿用基础模型或旧别名的默认值，网关不会强制写成 4 秒。旧的带画幅/时长后缀的 ID（hotfix 前公开目录里的 79 条）仍可作为别名，不传参数时行为与以前一致。图生和首尾帧模型可通过 `image_urls` 传入参考图（data URI 或 http(s) URL）。
+
+Flow 文生视频示例：
+
+```bash
+curl http://localhost:8800/v1/videos \
+  -H 'Authorization: Bearer sk-xxxxxxxx' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "model": "veo-3.1-lite",
+    "prompt": "a red apple on a table, slow push-in, no text or watermark",
+    "seconds": 4,
+    "aspect_ratio": "16:9",
+    "size": "720p"
+  }'
+```
+
+## 创建任务（AI Studio Veo）
+
+下面的示例使用 AI Studio 目录中的 `veo-3.1-fast-generate-preview`，不要把它当成 Flow 基础型号。AI Studio 路径当前只开放文本生成视频；参考图、首尾帧和负向提示词等扩展字段尚未映射到该引擎。
 
 `POST /v1/videos` 返回 `202 Accepted`：
 
@@ -25,17 +56,18 @@ curl http://localhost:8800/v1/videos \
 
 | 参数 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `model` | 是 | 无 | 支持视频长任务的实际 Veo 模型 ID |
+| `model` | 是 | 无 | 支持视频长任务的实际模型 ID。Flow 用上面的 13 个基础型号；`veo-3.1-fast-generate-preview` 属于 AI Studio |
 | `prompt` | 是 | 无 | 视频内容描述，不能全为空白 |
-| `seconds` | 否 | `4` | 时长（秒），整数或整数文本，如 `8` 或 `"8"`；常见 4/6/8，实际以模型目录为准 |
-| `duration_seconds` | 否 | 无 | `seconds` 的整数别名，非零时优先；不要同时指定两者 |
-| `aspect_ratio` | 否 | `16:9` | 常见 `16:9`、`9:16`，实际以模型目录为准 |
-| `size` | 否 | 无 | 生成分辨率。取值 `360p`、`720p`、`1080p`、`4k`，`4k` 的 k 小写。网关把这个字符串原样交给上游。4K 用这个字段，不要用 `resolution` |
-| `resolution` | 否 | `720p` | 不是本路由的 4K 字段。若另外传了合法分辨率，它会覆盖 `size` |
+| `seconds` | 否 | 见说明 | 时长（秒），整数或整数文本，如 `8` 或 `"8"`。Flow 省略时沿用基础模型或旧别名的默认时长，网关不会强制写成 4。AI Studio 省略时仍默认 4。常见 4/6/8，实际以模型为准 |
+| `duration_seconds` | 否 | 无 | `seconds` 的整数别名，非零时优先；不要同时指定两者。也可使用 `duration` |
+| `aspect_ratio` | 否 | 见说明 | Flow 常见 `16:9` / `landscape`、`9:16` / `portrait`、`1:1` / `square`，也可用 `aspectRatio`；省略时沿用模型默认画幅。AI Studio 常见 `16:9`、`9:16`，省略时默认 `16:9` |
+| `size` | 否 | 无 | 生成分辨率。取值 `360p`、`720p`、`1080p`、`4k`，`4k` 的 k 小写 |
+| `resolution` | 否 | 无 | 与 `size` 相同取值。若另外传了合法分辨率，它会覆盖 `size` |
+| `image_urls` | 否 | 无 | Flow 图生 / 首尾帧参考图，data URI 或 http(s) URL。AI Studio 尚未映射 |
 
-服务默认值不代表所有模型都接受对应组合。`veo-3.1-fast-generate-preview` 上，`size: "4k"` 配默认 4 秒会被上游拒绝，原文是 `4k is not supported for a duration of 4 seconds.` 同一模型改成 `seconds: 8` 后创建返回 HTTP 202，成片为 h264、3840×2160、时长 8.0 秒。`veo-3.1-generate-preview` 未验证：当时没有符合条件的 AI Studio 账户。
+服务默认值不代表所有模型都接受对应组合。在 AI Studio 的 `veo-3.1-fast-generate-preview` 上，`size: "4k"` 配默认 4 秒会被上游拒绝，原文是 `4k is not supported for a duration of 4 seconds.` 同一模型改成 `seconds: 8` 后创建返回 HTTP 202，成片为 h264、3840×2160、时长 8.0 秒。`veo-3.1-generate-preview` 未验证：当时没有符合条件的 AI Studio 账户。
 
-`veo-3.1-fast-generate-preview` 的 4K 请求体：
+AI Studio `veo-3.1-fast-generate-preview` 的 4K 请求体：
 
 ```json
 {

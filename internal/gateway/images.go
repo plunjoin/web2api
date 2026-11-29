@@ -199,16 +199,17 @@ func (s *Server) handleImageGeneration(w http.ResponseWriter, r *http.Request) {
 // 解码，所以 Extra 只能在这里直接填。
 func buildImageChatRequest(modelID, prompt string, req imageGenerationRequest) model.ChatRequest {
 	chatReq := model.ChatRequest{
-		Model:    modelID,
-		Messages: []model.ChatMessage{{Role: "user", Content: prompt}},
-		User:     req.User,
+		Model:     modelID,
+		Messages:  []model.ChatMessage{{Role: "user", Content: prompt}},
+		User:      req.User,
+		ImageSize: strings.TrimSpace(req.ImageSize),
 	}
 	extra := map[string]any{}
-	// 分辨率优先：Flow 的模型名把画幅与分辨率编在一起，两者同时给会被
-	// 引擎按「先分辨率」处理，这里保持同一套优先级。
+	// 画幅与分辨率是独立参数，同时传给引擎分别生效。
 	if res := strings.TrimSpace(req.ImageSize); res != "" {
 		extra["image_size"] = res
-	} else if aspect := imageAspectFromRequest(req); aspect != "" {
+	}
+	if aspect := imageAspectFromRequest(req); aspect != "" {
 		extra["aspect_ratio"] = aspect
 	}
 	if len(extra) > 0 {

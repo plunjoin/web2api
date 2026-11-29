@@ -44,6 +44,11 @@ type videoModel struct {
 }
 
 // imageModels 是 Flow 支持的图片模型目录。
+//
+// 带画幅/分辨率后缀的条目是兼容别名：旧客户端（如 olai）仍可用这些 ID 出图，
+// 后缀表示未在请求里覆盖时的默认画幅与放大目标。公开目录只列出末尾两个裸名
+// 基础模型（gemini-3.1-flash-image / gemini-3.1-flash-lite-image），画幅与
+// 分辨率改为请求参数 image_size / aspect_ratio。
 var imageModels = []imageModel{
 	{ID: "gemini-3.1-flash-image-landscape", DisplayName: "Nano Banana 2.1", ModelName: "BELUGA", AspectRatio: "IMAGE_ASPECT_RATIO_LANDSCAPE", Upsample: ""},
 	{ID: "gemini-3.1-flash-image-landscape-2k", DisplayName: "Nano Banana 2.1", ModelName: "BELUGA", AspectRatio: "IMAGE_ASPECT_RATIO_LANDSCAPE", Upsample: "UPSAMPLE_IMAGE_RESOLUTION_2K"},
@@ -88,6 +93,14 @@ var imageModels = []imageModel{
 	{ID: "gemini-3.1-flash-lite-image", DisplayName: "Nano Banana 2 Lite", ModelName: "HARBOR_SEAL", AspectRatio: "IMAGE_ASPECT_RATIO_SQUARE", Upsample: ""},
 }
 
+// videoModels 是 Flow 支持的视频模型目录。
+//
+// 带画幅/时长后缀的条目是兼容别名：旧客户端（如 olai）仍可用这些 ID 出视频，
+// 后缀表示未在请求里覆盖时的默认画幅与时长。公开目录只列出基础模型
+// （veo-3.1-lite / veo-3.1-fast / veo-3.1-quality、omni、以及 i2v / r2v /
+// extend 变体），画幅与时长改为请求参数 aspect_ratio / seconds。
+// 部分组合的上游 ModelKey 会随画幅或时长变化（例如 veo_3_1_t2v_fast 与
+// veo_3_1_t2v_fast_portrait），由 applyVideoRequest 按参数选择。
 var videoModels = []videoModel{
 	{ID: "veo-3.1-lite-4s-landscape", DisplayName: "Veo 3.1 - Lite · 4s · landscape", ModelKey: "veo_3_1_t2v_4s", AspectRatio: "VIDEO_ASPECT_RATIO_LANDSCAPE", VideoType: "t2v", MinImages: 0, MaxImages: 0},
 	{ID: "veo-3.1-lite-4s-portrait", DisplayName: "Veo 3.1 - Lite · 4s · portrait", ModelKey: "veo_3_1_t2v_4s", AspectRatio: "VIDEO_ASPECT_RATIO_PORTRAIT", VideoType: "t2v", MinImages: 0, MaxImages: 0},
@@ -141,8 +154,8 @@ var videoModels = []videoModel{
 	{ID: "omni-1.2-flash-14s-portrait", DisplayName: "Omni 1.2 Flash · 14s · portrait", ModelKey: "macaron_cookie_t2v_14s", AspectRatio: "VIDEO_ASPECT_RATIO_PORTRAIT", ReferenceKey: "macaron_cookie_r2v_14s", VideoType: "omni", MinImages: 0, MaxImages: 3, ReferenceDuration: 14},
 	{ID: "omni-1.2-flash-15s-landscape", DisplayName: "Omni 1.2 Flash · 15s · landscape", ModelKey: "macaron_cookie_t2v_15s", AspectRatio: "VIDEO_ASPECT_RATIO_LANDSCAPE", ReferenceKey: "macaron_cookie_r2v_15s", VideoType: "omni", MinImages: 0, MaxImages: 3, ReferenceDuration: 15},
 	{ID: "omni-1.2-flash-15s-portrait", DisplayName: "Omni 1.2 Flash · 15s · portrait", ModelKey: "macaron_cookie_t2v_15s", AspectRatio: "VIDEO_ASPECT_RATIO_PORTRAIT", ReferenceKey: "macaron_cookie_r2v_15s", VideoType: "omni", MinImages: 0, MaxImages: 3, ReferenceDuration: 15},
-	{ID: "omni-1.1-flash", DisplayName: "Omni 1.1 Flash · 8s · landscape", ModelKey: "abra_t2v_8s", AspectRatio: "VIDEO_ASPECT_RATIO_LANDSCAPE", ReferenceKey: "abra_r2v_8s", VideoType: "omni", MinImages: 0, MaxImages: 3, ReferenceDuration: 15},
-	{ID: "omni-1.2-flash", DisplayName: "Omni 1.2 Flash · 8s · landscape", ModelKey: "macaron_cookie_t2v_8s", AspectRatio: "VIDEO_ASPECT_RATIO_LANDSCAPE", ReferenceKey: "macaron_cookie_r2v_8s", VideoType: "omni", MinImages: 0, MaxImages: 3, ReferenceDuration: 15},
+	{ID: "omni-1.1-flash", DisplayName: "Omni 1.1 Flash", ModelKey: "abra_t2v_8s", AspectRatio: "VIDEO_ASPECT_RATIO_LANDSCAPE", ReferenceKey: "abra_r2v_8s", VideoType: "omni", MinImages: 0, MaxImages: 3, ReferenceDuration: 15},
+	{ID: "omni-1.2-flash", DisplayName: "Omni 1.2 Flash", ModelKey: "macaron_cookie_t2v_8s", AspectRatio: "VIDEO_ASPECT_RATIO_LANDSCAPE", ReferenceKey: "macaron_cookie_r2v_8s", VideoType: "omni", MinImages: 0, MaxImages: 3, ReferenceDuration: 15},
 	{ID: "veo-3.1-lite-i2v-4s-landscape", DisplayName: "Veo 3.1 - Lite I2V · 4s · landscape", ModelKey: "veo_3_1_i2v_s_lite_4s_fl", AspectRatio: "VIDEO_ASPECT_RATIO_LANDSCAPE", VideoType: "i2v", MinImages: 1, MaxImages: 2},
 	{ID: "veo-3.1-lite-i2v-4s-portrait", DisplayName: "Veo 3.1 - Lite I2V · 4s · portrait", ModelKey: "veo_3_1_i2v_s_lite_4s_fl", AspectRatio: "VIDEO_ASPECT_RATIO_PORTRAIT", VideoType: "i2v", MinImages: 1, MaxImages: 2},
 	{ID: "veo-3.1-lite-i2v-6s-landscape", DisplayName: "Veo 3.1 - Lite I2V · 6s · landscape", ModelKey: "veo_3_1_i2v_s_lite_6s_fl", AspectRatio: "VIDEO_ASPECT_RATIO_LANDSCAPE", VideoType: "i2v", MinImages: 1, MaxImages: 2},
@@ -165,7 +178,15 @@ var videoModels = []videoModel{
 	{ID: "veo-3.1-quality-extend-8s-portrait", DisplayName: "Veo 3.1 - Quality Extend · portrait", ModelKey: "veo_3_1_extend_portrait", AspectRatio: "VIDEO_ASPECT_RATIO_PORTRAIT", VideoType: "extend", MinImages: 0, MaxImages: 0},
 	{ID: "veo-3.1-lite-extend-8s-landscape", DisplayName: "Veo 3.1 - Lite Extend · landscape", ModelKey: "veo_3_1_extension_lite", AspectRatio: "VIDEO_ASPECT_RATIO_LANDSCAPE", VideoType: "extend", MinImages: 0, MaxImages: 0},
 	{ID: "veo-3.1-lite-extend-8s-portrait", DisplayName: "Veo 3.1 - Lite Extend · portrait", ModelKey: "veo_3_1_extension_lite", AspectRatio: "VIDEO_ASPECT_RATIO_PORTRAIT", VideoType: "extend", MinImages: 0, MaxImages: 0},
-	{ID: "veo-3.1-lite", DisplayName: "Veo 3.1 - Lite · 8s · landscape", ModelKey: "veo_3_1_t2v", AspectRatio: "VIDEO_ASPECT_RATIO_LANDSCAPE", VideoType: "t2v", MinImages: 0, MaxImages: 0},
-	{ID: "veo-3.1-fast", DisplayName: "Veo 3.1 - Fast · 8s · landscape", ModelKey: "veo_3_1_t2v_fast", AspectRatio: "VIDEO_ASPECT_RATIO_LANDSCAPE", VideoType: "t2v", MinImages: 0, MaxImages: 0},
-	{ID: "veo-3.1-quality", DisplayName: "Veo 3.1 - Quality · 8s · landscape", ModelKey: "veo_3_1_t2v", AspectRatio: "VIDEO_ASPECT_RATIO_LANDSCAPE", VideoType: "t2v", MinImages: 0, MaxImages: 0},
+	{ID: "veo-3.1-lite", DisplayName: "Veo 3.1 - Lite", ModelKey: "veo_3_1_t2v", AspectRatio: "VIDEO_ASPECT_RATIO_LANDSCAPE", VideoType: "t2v", MinImages: 0, MaxImages: 0},
+	{ID: "veo-3.1-fast", DisplayName: "Veo 3.1 - Fast", ModelKey: "veo_3_1_t2v_fast", AspectRatio: "VIDEO_ASPECT_RATIO_LANDSCAPE", VideoType: "t2v", MinImages: 0, MaxImages: 0},
+	{ID: "veo-3.1-quality", DisplayName: "Veo 3.1 - Quality", ModelKey: "veo_3_1_t2v", AspectRatio: "VIDEO_ASPECT_RATIO_LANDSCAPE", VideoType: "t2v", MinImages: 0, MaxImages: 0},
+	{ID: "veo-3.1-lite-i2v", DisplayName: "Veo 3.1 - Lite I2V", ModelKey: "veo_3_1_i2v_s_lite_6s_fl", AspectRatio: "VIDEO_ASPECT_RATIO_LANDSCAPE", VideoType: "i2v", MinImages: 1, MaxImages: 2},
+	{ID: "veo-3.1-fast-i2v", DisplayName: "Veo 3.1 - Fast I2V", ModelKey: "veo_3_1_i2v_s_fast_6s_fl_relaxed", AspectRatio: "VIDEO_ASPECT_RATIO_LANDSCAPE", VideoType: "i2v", MinImages: 1, MaxImages: 2},
+	{ID: "veo-3.1-quality-i2v", DisplayName: "Veo 3.1 - Quality I2V", ModelKey: "veo_3_1_i2v_s_quality_6s_fl", AspectRatio: "VIDEO_ASPECT_RATIO_LANDSCAPE", VideoType: "i2v", MinImages: 1, MaxImages: 2},
+	{ID: "veo-3.1-lite-r2v", DisplayName: "Veo 3.1 - Lite R2V", ModelKey: "veo_3_1_r2v_lite", AspectRatio: "VIDEO_ASPECT_RATIO_LANDSCAPE", VideoType: "r2v", MinImages: 1, MaxImages: 3},
+	{ID: "veo-3.1-fast-r2v", DisplayName: "Veo 3.1 - Fast R2V", ModelKey: "veo_3_1_r2v_fast_landscape", AspectRatio: "VIDEO_ASPECT_RATIO_LANDSCAPE", VideoType: "r2v", MinImages: 1, MaxImages: 3},
+	{ID: "veo-3.1-lite-extend", DisplayName: "Veo 3.1 - Lite Extend", ModelKey: "veo_3_1_extension_lite", AspectRatio: "VIDEO_ASPECT_RATIO_LANDSCAPE", VideoType: "extend", MinImages: 0, MaxImages: 0},
+	{ID: "veo-3.1-fast-extend", DisplayName: "Veo 3.1 - Fast Extend", ModelKey: "veo_3_1_extend_fast_landscape_ultra_relaxed", AspectRatio: "VIDEO_ASPECT_RATIO_LANDSCAPE", VideoType: "extend", MinImages: 0, MaxImages: 0},
+	{ID: "veo-3.1-quality-extend", DisplayName: "Veo 3.1 - Quality Extend", ModelKey: "veo_3_1_extend_landscape", AspectRatio: "VIDEO_ASPECT_RATIO_LANDSCAPE", VideoType: "extend", MinImages: 0, MaxImages: 0},
 }

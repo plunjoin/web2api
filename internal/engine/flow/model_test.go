@@ -76,3 +76,59 @@ func TestEveryImageModelAspectRatioResolves(t *testing.T) {
 		}
 	}
 }
+
+// TestPublicImageCatalogCollapsed 确认公开目录只列出基础图片模型。
+func TestPublicImageCatalogCollapsed(t *testing.T) {
+	var imageIDs []string
+	for _, info := range flowModelCatalog("flow") {
+		if _, ok := findImageModel(info.ID); ok {
+			imageIDs = append(imageIDs, info.ID)
+		}
+	}
+	if len(imageIDs) != 2 {
+		t.Fatalf("公开图片模型应只有 2 个基础模型, got %v", imageIDs)
+	}
+	seen := map[string]bool{}
+	for _, id := range imageIDs {
+		seen[id] = true
+	}
+	for _, id := range []string{"gemini-3.1-flash-image", "gemini-3.1-flash-lite-image"} {
+		if !seen[id] {
+			t.Errorf("公开目录缺少基础模型 %q", id)
+		}
+	}
+	for _, id := range []string{
+		"gemini-3.1-flash-image-landscape",
+		"gemini-3.1-flash-image-landscape-4k",
+		"gemini-3.1-flash-image-four-three",
+		"gemini-3.1-flash-lite-image-portrait-2k",
+	} {
+		if seen[id] {
+			t.Errorf("别名 %q 不应出现在公开目录", id)
+		}
+	}
+}
+
+// TestSuffixedImageModelsRemainAliases 确认旧的画幅/分辨率 ID 仍能解析。
+func TestSuffixedImageModelsRemainAliases(t *testing.T) {
+	ids := []string{
+		"gemini-3.1-flash-image-landscape",
+		"gemini-3.1-flash-image-landscape-2k",
+		"gemini-3.1-flash-image-landscape-4k",
+		"gemini-3.1-flash-image-portrait",
+		"gemini-3.1-flash-image-square",
+		"gemini-3.1-flash-image-four-three",
+		"gemini-3.1-flash-image-four-three-2k",
+		"gemini-3.1-flash-image-four-three-4k",
+		"gemini-3.1-flash-image-three-four",
+		"gemini-3.1-flash-lite-image-landscape",
+	}
+	for _, id := range ids {
+		if _, ok := findImageModel(id); !ok {
+			t.Errorf("别名 %q 应仍能解析", id)
+		}
+		if !flowRecognizesModel(id) {
+			t.Errorf("flowRecognizesModel(%q) = false", id)
+		}
+	}
+}

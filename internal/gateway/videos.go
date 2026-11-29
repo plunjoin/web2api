@@ -22,7 +22,9 @@ type videoCreateRequest struct {
 	Prompt          string          `json:"prompt"`
 	Seconds         json.RawMessage `json:"seconds"`
 	DurationSeconds int             `json:"duration_seconds"`
+	Duration        json.RawMessage `json:"duration"`
 	AspectRatio     string          `json:"aspect_ratio"`
+	AspectRatioAlt  string          `json:"aspectRatio"`
 	Resolution      string          `json:"resolution"`
 	Size            string          `json:"size"`
 
@@ -59,13 +61,11 @@ func (s *Server) handleCreateVideo(w http.ResponseWriter, r *http.Request) {
 	if !s.modelAllowed(w, r, req.Model) {
 		return
 	}
-	seconds := req.DurationSeconds
-	if seconds == 0 {
-		seconds = rawInt(req.Seconds)
-	}
-	if seconds == 0 {
-		seconds = 4
-	}
+	// 未给时长时保持 0，让引擎沿用模型默认值（Flow 别名自带 4/6/8 秒，
+	// AI Studio 引擎在内部仍默认 4 秒）。不要在这里强制写成 4，否则
+	// 旧的 8 秒别名会被改成 4 秒。
+	seconds := videoCreateSeconds(req)
+	aspect := videoCreateAspect(req)
 	// 用户 Key：视频没有 Token 用量，按「秒 × 每秒金额（微元）」在创建成功后扣费；未配置单价时不开放。
 	var videoPriceMicros int64
 	if info, ok := keyInfoFrom(r); ok && info.UserID > 0 {
@@ -80,7 +80,7 @@ func (s *Server) handleCreateVideo(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	operation, err := s.mgr.GenerateVideo(r.Context(), engine.VideoRequest{
 		Model: req.Model, Prompt: req.Prompt, Count: 1,
-		AspectRatio: req.AspectRatio, DurationSeconds: seconds,
+		AspectRatio: aspect, DurationSeconds: seconds,
 		Resolution: req.Resolution, Size: req.Size,
 		ImageURLs: append([]string(nil), req.ImageURLs...),
 	})
@@ -91,9 +91,10 @@ func (s *Server) handleCreateVideo(w http.ResponseWriter, r *http.Request) {
 	}
 	if videoPriceMicros > 0 {
 		info, _ := keyInfoFrom(r)
+		billSeconds := videoBillSeconds(seconds, operation.Seconds)
 		if _, err := s.st.RecordRequest(store.UsageRecord{
 			KeyID: info.ID, APIKey: s.currentKey(r), Engine: s.mgr.EngineForModel(req.Model), Model: req.Model, Endpoint: "/v1/videos",
-			Success: true, FixedCostMicros: int64(seconds) * videoPriceMicros, LatencyMs: time.Since(start).Milliseconds(),
+			Success: true, FixedCostMicros: int64(billSeconds) * videoPriceMicros, LatencyMs: time.Since(start).Milliseconds(),
 		}); err != nil {
 			s.logger.Printf("[video] 记录视频扣费失败 model=%q: %v", req.Model, err)
 		}
@@ -194,6 +195,63 @@ func rawInt(raw json.RawMessage) int {
 	var text string
 	if json.Unmarshal(raw, &text) == nil {
 		n, _ = strconv.Atoi(strings.TrimSpace(text))
+	}
+	return n
+}
+
+// videoCreateSeconds 解析请求时长：duration_seconds 优先于 seconds，再退到 duration。
+// 未给时返回 0，表示沿用模型默认值。接受整数、整数文本，以及 "8s" 这种写法。
+func videoCreateSeconds(req videoCreateRequest) int {
+	if req.DurationSeconds != 0 {
+		return req.DurationSeconds
+	}
+	if seconds := rawInt(req.Seconds); seconds != 0 {
+		return seconds
+	}
+	return rawDurationSeconds(req.Duration)
+}
+
+// videoCreateAspect 兼容 aspect_ratio 与 camelCase 的 aspectRatio。
+func videoCreateAspect(req videoCreateRequest) string {
+	if aspect := strings.TrimSpace(req.AspectRatio); aspect != "" {
+		return aspect
+	}
+	return strings.TrimSpace(req.AspectRatioAlt)
+}
+
+// videoBillSeconds 优先用请求里明确给出的时长；否则用引擎回写的实际时长。
+func videoBillSeconds(requested int, resolved string) int {
+	if requested > 0 {
+		return requested
+	}
+	if n := parseSecondsText(resolved); n > 0 {
+		return n
+	}
+	return 4
+}
+
+func rawDurationSeconds(raw json.RawMessage) int {
+	if n := rawInt(raw); n != 0 {
+		return n
+	}
+	if len(raw) == 0 || string(raw) == "null" {
+		return 0
+	}
+	var text string
+	if json.Unmarshal(raw, &text) != nil {
+		return 0
+	}
+	return parseSecondsText(text)
+}
+
+func parseSecondsText(text string) int {
+	text = strings.TrimSpace(strings.ToLower(text))
+	text = strings.TrimSuffix(text, "sec")
+	text = strings.TrimSuffix(text, "s")
+	text = strings.TrimSpace(text)
+	n, _ := strconv.Atoi(text)
+	if n < 0 {
+		return 0
 	}
 	return n
 }

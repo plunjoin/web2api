@@ -41,9 +41,9 @@ const nativeMediaDescription = `## 图片生成（AI Studio native）
 
 ## 当前聊天适配参数
 
-该接口接收 model、messages、stream、temperature、top_p、max_tokens、user，以及 image_size、resolution。user 仅解析，未进入生成请求，采样参数不保证每种私有 RPC 都编码。原生图片/音频输出模态由模型目录自动选择。
+该接口接收 model、messages、stream、temperature、top_p、max_tokens、user，以及 image_size、aspect_ratio、resolution。user 仅解析，未进入生成请求，采样参数不保证每种私有 RPC 都编码。原生图片/音频输出模态由模型目录自动选择。
 
-image_size 是图片输出边长，取值 512、1K、2K、4K，K 必须大写。图片请求需要足够大的 max_tokens；省略时本机曾返回 HTTP 200 且正文为空，max_tokens 2048 配 image_size 4K 返回过 image/jpeg、5504x3072。
+image_size 是图片输出边长，取值 512、1K、2K、4K。AI Studio 要求 K 大写；Flow 大小写均可。Flow 公开图片模型只有 gemini-3.1-flash-image 和 gemini-3.1-flash-lite-image，分辨率和画幅用 image_size、aspect_ratio，不必再按后缀选型号。旧的带后缀 ID 仍是别名；显式传 1K/512 表示不放大。图片请求需要足够大的 max_tokens；省略时本机曾返回 HTTP 200 且正文为空，max_tokens 2048 配 image_size 4K 返回过 image/jpeg、5504x3072。
 
 resolution 是 Omni 视频分辨率，取值 360p、720p、1080p、4k，4k 的 k 小写。gemini-omni-1.1-flash 配 resolution 4k 返回过 video/mp4、h264、3840x2160。Veo 长任务不要用这个字段，改走 /v1/videos 的 size。
 
@@ -76,8 +76,9 @@ func addMediaAPIDocs(spec map[string]any) {
 	chatProperties["model"].(map[string]any)["description"] = "GET /v1/models 中的模型 ID。原生图片选择图片模型，音频选择 TTS/音频模型；模型可见不代表有剩余额度。"
 	chatProperties["messages"].(map[string]any)["description"] = "至少一条消息。原生媒体生成用 user 角色的文本描述图片、朗读文本或音乐；当前原生适配只提取文本。"
 	chatProperties["stream"].(map[string]any)["description"] = "false 返回完整 JSON，适合先验证媒体输出；true 返回 SSE，需拼接 delta.content。"
-	chatProperties["image_size"] = map[string]any{"type": "string", "enum": []string{"512", "1K", "2K", "4K"}, "description": "图片输出边长。K 必须大写。图片请求请同时给足够大的 max_tokens，2048 已配合 4K 返回过图；省略时正文可能为空。"}
-	chatProperties["resolution"] = map[string]any{"type": "string", "enum": []string{"360p", "720p", "1080p", "4k"}, "description": "Omni 聊天视频分辨率。4k 的 k 小写。不是 Veo 的 size。"}
+	chatProperties["image_size"] = map[string]any{"type": "string", "enum": []string{"512", "1K", "2K", "4K"}, "description": "图片输出边长。取值 512、1K、2K、4K。AI Studio 要求 K 大写；Flow 大小写均可。Flow 公开图片模型不再靠模型名后缀选择分辨率；显式 1K/512 表示不放大。图片请求请同时给足够大的 max_tokens，2048 已配合 4K 返回过图；省略时正文可能为空。"}
+	chatProperties["aspect_ratio"] = map[string]any{"type": "string", "example": "16:9", "description": "Flow 图片画幅，常见 16:9 / landscape、9:16 / portrait、1:1 / square、4:3、3:4。未传时沿用基础模型或旧别名的默认画幅。"}
+	chatProperties["resolution"] = map[string]any{"type": "string", "enum": []string{"360p", "720p", "1080p", "4k"}, "description": "Omni 聊天视频分辨率。4k 的 k 小写。不是 Veo / Flow 长任务的 size。"}
 	chatProperties["max_tokens"].(map[string]any)["description"] = "输出 token 上限。图片生成不要省略；本机省略时曾 HTTP 200 且没有图片，2048 配 image_size 4K 返回过图。"
 	schemas["ChatMessage"].(map[string]any)["properties"].(map[string]any)["content"] = map[string]any{
 		"description": "推荐使用字符串。结构化内容中，当前 native 模式只提取 type=text 的文本段。",
@@ -107,17 +108,22 @@ func addVideoAPIDocs(paths, schemas map[string]any) {
 	create := paths["/v1/videos"].(map[string]any)["post"].(map[string]any)
 	create["description"] = `AI Studio native 与 Google Flow 引擎可用。model 和 prompt 必填，创建成功返回 202 JSON 和任务 id，此时还没有视频文件。使用返回的真实 id 轮询 GET /v1/videos/{id}，status=completed 后请求 GET /v1/videos/{id}/content 下载 MP4；status=failed 则终止轮询。
 
+Flow 公开目录只列出 13 个基础型号：veo-3.1-lite / fast / quality（文生），omni-1.1-flash、omni-1.2-flash，veo-3.1-lite / fast / quality-i2v，veo-3.1-lite / fast-r2v（没有 veo-3.1-quality-r2v），veo-3.1-lite / fast / quality-extend。画幅用 aspect_ratio（也可用 aspectRatio；常见 16:9 / landscape、9:16 / portrait、1:1 / square），时长用 seconds（别名 duration_seconds、duration），分辨率用 size 或 resolution（360p、720p、1080p、4k）。省略参数时沿用基础模型或旧别名的默认值，网关不会强制写成 4 秒。旧的带画幅/时长后缀的 ID 仍可作为别名。图生和首尾帧模型可用 image_urls 传入参考图。
+
+下面是 Flow 文生视频示例。veo-3.1-fast-generate-preview 是 AI Studio 目录中的型号，不要把它当成 Flow 基础模型。
+
 ` + "```bash\n" + `curl http://localhost:8800/v1/videos \
   -H 'Authorization: Bearer sk-xxxxxxxx' \
   -H 'Content-Type: application/json' \
-  -d '{"model":"veo-3.1-fast-generate-preview","prompt":"a red circle moving once","size":"4k","seconds":8}'
+  -d '{"model":"veo-3.1-lite","prompt":"a red apple on a table, slow push-in, no text or watermark","seconds":4,"aspect_ratio":"16:9","size":"720p"}'
 ` + "```\n" + `
-时长、比例和分辨率由上游实时模型目录校验；示例参数需该模型支持。HTTP 429 / 协议码 8 表示上游限流或配额问题，需检查对应账户资格、计费和用量，降低分辨率不能保证恢复。
+AI Studio 可用 veo-3.1-fast-generate-preview；该型号的 4k 需要 seconds 8，默认 4 秒会被上游拒绝。时长、比例和分辨率由对应引擎校验；示例参数需该模型支持。HTTP 429 / 协议码 8 表示上游限流或配额问题，需检查对应账户资格、计费和用量，降低分辨率不能保证恢复。
 
-当前创建接口只接受文本提示词，每次一个结果；参考图、首尾帧、负向提示词等扩展参数尚未映射。`
+AI Studio 路径当前只接受文本提示词，参考图、首尾帧、负向提示词等尚未映射到该引擎。`
 	create["requestBody"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["examples"] = map[string]any{
-		"forest":   mediaExample("8 秒 / 4k", map[string]any{"model": "veo-3.1-fast-generate-preview", "prompt": "a red circle moving once", "size": "4k", "seconds": 8}),
-		"defaults": mediaExample("使用默认参数（需模型支持）", map[string]any{"model": "veo-3.1-fast-generate-preview", "prompt": "一只橘猫在雨后的街头奔跑"}),
+		"flowLite": mediaExample("Flow 文生视频（4 秒 / 720p）", map[string]any{"model": "veo-3.1-lite", "prompt": "a red apple on a table, slow push-in, no text or watermark", "seconds": 4, "aspect_ratio": "16:9", "size": "720p"}),
+		"studio4k": mediaExample("AI Studio 8 秒 / 4k", map[string]any{"model": "veo-3.1-fast-generate-preview", "prompt": "a red circle moving once", "size": "4k", "seconds": 8}),
+		"defaults": mediaExample("AI Studio 使用默认参数（需模型支持）", map[string]any{"model": "veo-3.1-fast-generate-preview", "prompt": "一只橘猫在雨后的街头奔跑"}),
 	}
 	created := map[string]any{"id": "video_abc123", "object": "video", "status": "in_progress", "model": "veo-3.1-fast-generate-preview", "created_at": 1760000000, "seconds": "8", "size": "1920x1080"}
 	create["responses"].(map[string]any)["202"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["example"] = created
@@ -130,13 +136,13 @@ func addVideoAPIDocs(paths, schemas map[string]any) {
 	download["description"] = "仅 status=completed 且存在输出文件时返回视频二进制。将响应保存到文件；未完成或没有输出文件时返回 409 JSON。\n\n```bash\ncurl http://localhost:8800/v1/videos/video_abc123/content -H 'Authorization: Bearer sk-xxxxxxxx' -o output.mp4\n```"
 	props := schemas["VideoCreateRequest"].(map[string]any)["properties"].(map[string]any)
 	descriptions := map[string]string{
-		"model":            "实时目录中支持视频长任务的 Veo 模型 ID；需要账户具备生成资格和可用额度。",
-		"prompt":           "视频内容描述，必填且不能全为空白；当前只支持文本提示词。",
-		"seconds":          "时长（秒），可用整数或整数文本，如 8 或 \"8\"。默认 4。veo-3.1-fast-generate-preview 的 4k 不能用默认 4 秒，需 seconds 8。",
-		"duration_seconds": "seconds 的整数别名；非零时优先于 seconds，不要同时指定两者。",
-		"aspect_ratio":     "视频比例，默认 16:9；常见 16:9、9:16，实际以模型目录为准。",
-		"resolution":       "不是本路由的 4K 字段。若传入合法分辨率，会覆盖 size。4K 请用 size。",
-		"size":             "生成分辨率，原样作为字符串交给上游。取值 360p、720p、1080p、4k，4k 的 k 小写。veo-3.1-fast-generate-preview 的 4k 需要 seconds 8；4 秒会被上游拒绝。",
+		"model":            "实时目录中支持视频长任务的模型 ID。Flow 请用 13 个基础型号（如 veo-3.1-lite）；veo-3.1-fast-generate-preview 属于 AI Studio。需要账户具备生成资格和可用额度。",
+		"prompt":           "视频内容描述，必填且不能全为空白。",
+		"seconds":          "时长（秒），可用整数或整数文本，如 8 或 \"8\"。Flow 省略时沿用基础模型或旧别名的默认时长，网关不会强制写成 4。AI Studio 省略时仍默认 4。veo-3.1-fast-generate-preview 的 4k 不能用 4 秒，需 seconds 8。",
+		"duration_seconds": "seconds 的整数别名；非零时优先于 seconds，不要同时指定两者。也可使用 duration。",
+		"aspect_ratio":     "视频比例。Flow 常见 16:9 / landscape、9:16 / portrait、1:1 / square；也可用 aspectRatio。省略时沿用基础模型或旧别名的默认画幅。AI Studio 常见 16:9、9:16，省略时默认 16:9。",
+		"resolution":       "生成分辨率，取值 360p、720p、1080p、4k（k 小写）。若传入合法分辨率，会覆盖 size。",
+		"size":             "生成分辨率，与 resolution 相同取值（360p、720p、1080p、4k，4k 的 k 小写）。veo-3.1-fast-generate-preview 的 4k 需要 seconds 8；4 秒会被上游拒绝。",
 	}
 	for name, description := range descriptions {
 		props[name].(map[string]any)["description"] = description
@@ -156,8 +162,8 @@ func addMediaPassthroughDocs(paths, schemas map[string]any) {
 		"n":               map[string]any{"type": "integer", "example": 1, "description": "生成数量；支持范围和默认值由上游定义。"},
 		"size":            map[string]any{"type": "string", "example": "1024x1024", "description": "图片尺寸；可用值由上游定义。"},
 		"response_format": map[string]any{"type": "string", "example": "b64_json", "description": "常见 url 或 b64_json；仅在上游支持时有效。"},
-		"aspect_ratio":    map[string]any{"type": "string", "example": "16:9", "description": "网关扩展字段：直接给宽高比（1:1、3:4、4:3、9:16、16:9），优先于 size 的折算。"},
-		"image_size":      map[string]any{"type": "string", "example": "2k", "description": "网关扩展字段：输出分辨率（1k、2k、4k），需模型名带对应后缀。"},
+		"aspect_ratio":    map[string]any{"type": "string", "example": "16:9", "description": "网关扩展字段：直接给宽高比（1:1、3:4、4:3、9:16、16:9，或 landscape / portrait / square），优先于 size 的折算。Flow 公开图片模型用此字段选画幅，不必再换带后缀的型号。"},
+		"image_size":      map[string]any{"type": "string", "example": "1K", "description": "网关扩展字段：输出分辨率，取值 512、1K、2K、4K（Flow 大小写均可）。Flow 公开图片模型不再靠模型名后缀选择分辨率；显式传 1K/512 表示不放大。未传时，旧的带 -2k/-4k 后缀的别名仍沿用其默认放大。"},
 	}}
 	schemas["ImageGenerationResponse"] = map[string]any{"type": "object", "additionalProperties": true, "properties": map[string]any{
 		"created": map[string]any{"type": "integer"},
@@ -183,7 +189,7 @@ func addMediaPassthroughDocs(paths, schemas map[string]any) {
 ` + "```\n" + `
 响应为 data[].url 或 data[].b64_json，后者需要 Base64 解码后保存图片。原生图片生成也可以用 /v1/chat/completions（媒体在 choices[0].message.content）。
 
-画幅还可以用网关扩展字段 aspect_ratio 直接给（1:1、3:4、4:3、9:16、16:9）；Flow 的目录里也有带画幅后缀的模型名（如 gemini-3.1-flash-image-landscape），那种模型名本身就锁定了画幅。`
+画幅还可以用网关扩展字段 aspect_ratio 直接给（1:1、3:4、4:3、9:16、16:9，或 landscape / portrait / square）。Flow 公开目录只列出 gemini-3.1-flash-image 和 gemini-3.1-flash-lite-image，画幅与分辨率请用 aspect_ratio 和 image_size；旧的带后缀 ID（如 gemini-3.1-flash-image-landscape）仍可作为别名，未覆盖参数时沿用别名默认值。`
 	image["requestBody"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["example"] = map[string]any{"model": "gemini-3.1-flash-lite-image", "prompt": "被浓雾笼罩的森林", "n": 1, "size": "1024x1024", "response_format": "b64_json"}
 	image["responses"].(map[string]any)["200"] = map[string]any{"description": "上游图片结果（下方为常见 OpenAI 兼容结构）", "content": map[string]any{"application/json": map[string]any{"schema": map[string]any{"$ref": "#/components/schemas/ImageGenerationResponse"}, "examples": map[string]any{"base64": mediaExample("Base64 图片（内容已省略）", map[string]any{"created": 1760000000, "data": []any{map[string]any{"b64_json": "<图片Base64>"}}}), "url": mediaExample("图片 URL", map[string]any{"created": 1760000000, "data": []any{map[string]any{"url": "https://example.com/image.png"}}})}}}}
 	paths["/v1/images/generations"] = map[string]any{"post": image}
