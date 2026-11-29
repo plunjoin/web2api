@@ -12,6 +12,7 @@ import (
 
 	"web2api/internal/engine"
 	aistudio "web2api/internal/engine/aistudio"
+	"web2api/internal/provider"
 	"web2api/internal/store"
 )
 
@@ -161,6 +162,8 @@ func (s *Server) handleVideoContent(w http.ResponseWriter, r *http.Request) {
 }
 
 // writeVideoError 保留额度错误的公开状态，支持账户池包装或合并的错误。
+// 模型不存在 / 已下架 / 端点不匹配与对话入口同一套状态码：这类是请求本身的问题，
+// 不能包装成 502 让调用方当临时故障重试。
 func writeVideoError(w http.ResponseWriter, err error) {
 	var statusError interface{ HTTPStatus() int }
 	if errors.As(err, &statusError) && statusError.HTTPStatus() == http.StatusTooManyRequests {
@@ -171,7 +174,16 @@ func writeVideoError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, err.Error(), "invalid_request_error", nil)
 		return
 	}
-	writeError(w, http.StatusBadGateway, err.Error(), "api_error", nil)
+	switch {
+	case provider.IsModelDisabled(err):
+		writeError(w, http.StatusNotFound, err.Error(), "invalid_request_error", "model_unavailable")
+	case provider.IsModelNotFound(err):
+		writeError(w, http.StatusNotFound, err.Error(), "invalid_request_error", "model_not_found")
+	case provider.IsUnsupportedEndpoint(err):
+		writeError(w, http.StatusBadRequest, err.Error(), "invalid_request_error", "unsupported_endpoint")
+	default:
+		writeError(w, http.StatusBadGateway, err.Error(), "api_error", nil)
+	}
 }
 
 func videoStatus(operation engine.VideoOperation) string {

@@ -2322,29 +2322,116 @@ func convertVideoOperation(operation aistudio.VideoOperation) engine.VideoOperat
 
 // videoEngineForModel 找到能承接该模型的视频引擎。
 func (m *Manager) videoEngineForModel(modelName string) (engine.VideoEngine, error) {
-	eng, _ := m.pickEngine(modelName)
-	if eng == nil {
-		return nil, fmt.Errorf("没有可用的视频引擎支持模型 %q", modelName)
+	list, err := m.videoEnginePlan(modelName)
+	if err != nil || len(list) == 0 {
+		return nil, err
 	}
-	if video, ok := eng.(engine.VideoEngine); ok {
-		if !eng.Ready() {
-			return nil, engine.UnavailableError(eng)
+	return list[0], nil
+}
+
+// videoEnginePlan 返回本次视频请求按顺序尝试的引擎。
+// 和对话用同一套选路：目录里有这个完整 ID、并且真能提交视频的供应商，
+// 按已保存的顺序和路由组排。aistudio 只有在就绪、且没有任何目录认领时
+// 才做名字关键词兜底。目录命中但那个供应商不能提交视频（第三方 Key）时，
+// 明确说它不走 /v1/videos，而不是报 AI Studio 的账号错误。
+func (m *Manager) videoEnginePlan(modelName string) ([]engine.VideoEngine, error) {
+	name := model.CanonicalModelID(modelName)
+	if m.modelDisabled(name) {
+		return nil, engine.NewModelDisabled(modelName)
+	}
+	if eng, ok := m.explicitChatEngine(name); ok {
+		return m.explicitVideoEngine(eng, modelName)
+	}
+	var list []engine.VideoEngine
+	seen := map[engine.Engine]bool{}
+	add := func(video engine.VideoEngine, eng engine.Engine) {
+		if video == nil || eng == nil || seen[eng] {
+			return
 		}
-		return video, nil
+		seen[eng] = true
+		list = append(list, video)
 	}
-	if eng.Name() == "aistudio" {
-		return m.aistudioVideoEngine()
+	claimed := false
+	for _, eng := range m.orderedServeEngines(name) {
+		claimed = true
+		add(m.asVideoEngine(eng), eng)
+	}
+	if !claimed {
+		if media, ok := m.chatMediaEngine(); ok && media.Ready() {
+			if video := m.asVideoEngine(media); video != nil {
+				return []engine.VideoEngine{video}, nil
+			}
+		}
+		return nil, engine.NewModelNotFound(modelName, m.ownershipHint(modelName))
+	}
+	if len(list) == 0 {
+		return nil, m.videoEndpointMismatch(name)
+	}
+	return list, nil
+}
+
+// explicitVideoEngine 配置点名的引擎不跨供应商兜底。
+func (m *Manager) explicitVideoEngine(eng engine.Engine, modelName string) ([]engine.VideoEngine, error) {
+	if !eng.Ready() {
+		return nil, engine.UnavailableError(eng)
+	}
+	if video := m.asVideoEngine(eng); video != nil {
+		return []engine.VideoEngine{video}, nil
 	}
 	return nil, fmt.Errorf("引擎 %s 不支持视频生成", eng.Name())
 }
 
-// GenerateVideo 创建长任务视频，模型命中哪个引擎就走哪个引擎的原生协议。
+// videoEndpointMismatch 目录认领了这个模型，但认领方都不能提交视频。
+func (m *Manager) videoEndpointMismatch(name string) error {
+	var owners []string
+	for _, engName := range m.engineOrder {
+		eng := m.engines[engName]
+		if eng != nil && eng.Ready() && engineCanServeModelNow(eng, name) {
+			owners = append(owners, engName)
+		}
+	}
+	detail := fmt.Sprintf("模型 %q 的供应商（%s）不走 /v1/videos，请改用 POST /v1/chat/completions", name, strings.Join(owners, "、"))
+	return &engine.UnsupportedEndpointError{Model: name, Kind: model.KindVideo, Detail: detail}
+}
+
+// asVideoEngine 把引擎适配成视频提交接口。aistudio 的视频能力挂在原生引擎上，
+// 不在 Engine 接口本身。
+func (m *Manager) asVideoEngine(eng engine.Engine) engine.VideoEngine {
+	if eng == nil {
+		return nil
+	}
+	if video, ok := eng.(engine.VideoEngine); ok {
+		return video
+	}
+	if eng.Name() != "aistudio" {
+		return nil
+	}
+	native, ok := m.engineB.(*aistudio.NativeEngine)
+	if !ok || native == nil || native != eng {
+		return nil
+	}
+	return &nativeVideoEngine{native}
+}
+
+// GenerateVideo 创建长任务视频。按供应商顺序提交，一家失败再换下一家；
+// 参数错误不换（换一家也一样）。
 func (m *Manager) GenerateVideo(ctx context.Context, request engine.VideoRequest) (engine.VideoOperation, error) {
-	video, err := m.videoEngineForModel(request.Model)
+	list, err := m.videoEnginePlan(request.Model)
 	if err != nil {
 		return engine.VideoOperation{}, err
 	}
-	return video.SubmitVideo(ctx, request)
+	var lastErr error
+	for i, video := range list {
+		op, err := video.SubmitVideo(ctx, request)
+		if err == nil {
+			return op, nil
+		}
+		lastErr = err
+		if i == len(list)-1 || !shouldFailover(ctx, err) {
+			break
+		}
+	}
+	return engine.VideoOperation{}, lastErr
 }
 
 // GetGenerateVideoOperation 根据 operation ID 查询长任务状态。
