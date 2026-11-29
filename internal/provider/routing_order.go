@@ -221,16 +221,6 @@ func (m *Manager) explicitChatEngine(name string) (engine.Engine, bool) {
 func (m *Manager) chatEnginePlan(ctx context.Context, req model.ChatRequest) ([]engine.Engine, model.ChatRequest, error) {
 	name := model.CanonicalModelID(req.Model)
 	probe := isProbeRequest(ctx)
-	// 视频等无法经 chat/completions 产出结果的模型走原来的用途闸门。
-	if kind := m.kindOf(req.Model); model.ChatIncompatibleKind(kind) {
-		if mediaEng, ok := m.chatMediaEngine(); ok {
-			if !mediaEng.Ready() {
-				return nil, req, engine.UnavailableError(mediaEng)
-			}
-			return []engine.Engine{mediaEng}, req, nil
-		}
-		return nil, req, engine.NewUnsupportedEndpoint(req.Model, kind)
-	}
 	if !probe && m.modelDisabled(name) {
 		return nil, req, engine.NewModelDisabled(req.Model)
 	}
@@ -242,44 +232,45 @@ func (m *Manager) chatEnginePlan(ctx context.Context, req model.ChatRequest) ([]
 		return []engine.Engine{eng}, r, nil
 	}
 
-	// 显式配置 / 多模态：单一归属，不做跨供应商重试。
+	// 显式配置：单一归属，不做跨供应商重试。
+	// 点名优先于目录：管理员写了「就该走它」，失败时返回它自己的错误。
 	if eng, ok := m.explicitChatEngine(name); ok {
 		if !eng.Ready() {
 			return nil, req, engine.UnavailableError(eng)
 		}
 		return []engine.Engine{eng}, req, nil
 	}
-	if isMultimodalModel(name) {
-		// 目录里有承接方（如第三方 Key 的 gpt-image-1）就按同名路由组排序，
-		// 并保留全部候选：首选供应商失败（账号掉线、额度用尽、上游 5xx）
-		// 时换下一位，而不是直接报错。
-		if list := m.orderedServeEngines(name); len(list) > 0 {
-			return m.applyGroupRouting(name, list), req, nil
-		}
-		// 当前没有能接单的引擎。归属要按「谁声明了它」来定，而不是一律丢给
-		// aistudio：Flow 声明了 gemini-3.1-flash-image 但账号不可用时，把
-		// 请求送给不认识这个模型的 aistudio，报出来的会是与真实原因无关的
-		// 错误。resolveChatEngineCtx 按「声明归属」保留归属并返回那家引擎
-		// 的真实错误（没有引擎声明时才回落到 aistudio）。
-		eng, r, err := m.resolveChatEngineCtx(ctx, req)
-		if err != nil {
-			return nil, r, err
-		}
-		return []engine.Engine{eng}, req, nil
+
+	// 目录命中优先于名字关键词。omni / veo 之类的名字会被判成视频，
+	// 但只要有供应商的实时目录里有这个完整 ID、并且当前能接，就按供应商顺序
+	// 和路由组打过去（Google API Key 目录里的 omni1.2 不再被死掉的 AI Studio 拦下）。
+	// 上游拒绝就按上游的错误返回，不再换一家关键词引擎。
+	list := m.orderedServeEngines(name)
+	if len(list) > 0 {
+		return m.applyGroupRouting(name, list), req, nil
 	}
 
-	list := m.orderedServeEngines(name)
-	if len(list) == 0 {
-		// 没有就绪的承接方：交给原逻辑返回最准确的错误（声明它的引擎为何不可用）。
-		eng, r, err := m.resolveChatEngineCtx(ctx, req)
-		if err != nil {
-			return nil, r, err
+	// 没有任何目录认领。视频名字只有能在 chat 里出媒体的引擎就绪时才兜底；
+	// 不就绪（零账号的 AI Studio）返回 400，告诉调用方改走 POST /v1/videos，
+	// 而不是「没有符合条件的 AI Studio 账户」。
+	if kind := m.kindOf(req.Model); model.ChatIncompatibleKind(kind) {
+		if mediaEng, ok := m.chatMediaEngine(); ok && mediaEng.Ready() {
+			return []engine.Engine{mediaEng}, req, nil
 		}
-		return []engine.Engine{eng}, r, nil
+		return nil, req, engine.NewUnsupportedEndpoint(req.Model, kind)
 	}
-	// 同名模型路由组：按组模式（默认智能）决定先试哪个供应商。
-	list = m.applyGroupRouting(name, list)
-	return list, req, nil
+
+	// 当前没有能接单的引擎。归属要按「谁声明了它」来定，而不是一律丢给
+	// aistudio：Flow 声明了 gemini-3.1-flash-image 但账号不可用时，把
+	// 请求送给不认识这个模型的 aistudio，报出来的会是与真实原因无关的
+	// 错误。resolveChatEngineCtx 按「声明归属」保留归属并返回那家引擎
+	// 的真实错误（没有引擎声明时才回落到 aistudio）。多模态模型同样走
+	// 这条路径，保留声明的供应商。
+	eng, r, err := m.resolveChatEngineCtx(ctx, req)
+	if err != nil {
+		return nil, r, err
+	}
+	return []engine.Engine{eng}, r, nil
 }
 
 func moveEngineFirst(list []engine.Engine, target engine.Engine) []engine.Engine {

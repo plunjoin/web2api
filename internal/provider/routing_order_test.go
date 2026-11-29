@@ -3,8 +3,10 @@ package provider
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
+	"web2api/internal/engine"
 	"web2api/internal/model"
 )
 
@@ -95,6 +97,85 @@ func TestExplicitRouteDoesNotFailOver(t *testing.T) {
 	}
 	if len(calls) != 1 || calls[0] != "custom" {
 		t.Fatalf("explicit route must not try other suppliers, got %v", calls)
+	}
+}
+
+// mediaChatEngine 是能在 chat 响应里直接带回媒体的测试引擎（引擎B 原生就是这种）。
+// 嵌 recordingEngine：调用记录和返回文本在它的 Chat 上，fakeEngine.Chat 不记录、也不返回文本。
+type mediaChatEngine struct{ *recordingEngine }
+
+func (mediaChatEngine) ChatSupportsMedia() bool { return true }
+
+// Google API Key 的实时目录里有完整 ID omni1.2 时，对话打到这把 Key，
+// 不因为名字带 omni 被零账号的 AI Studio 拦下。
+func TestChatVideoNamedModelHitsCatalogBeforeKeyword(t *testing.T) {
+	var calls []string
+	aistudio := &recordingEngine{fakeEngine: fakeEngine{name: "aistudio", ready: false}, calls: &calls}
+	google := &recordingEngine{fakeEngine: fakeEngine{name: "custom", ready: true, models: []string{"omni1.2"}}, calls: &calls, text: "from-google"}
+	m := newTestManager(aistudio, google)
+
+	res, err := m.Chat(context.Background(), model.ChatRequest{Model: "omni1.2"})
+	if err != nil {
+		t.Fatalf("catalog hit should reach the Google key: %v", err)
+	}
+	if res == nil || res.Text != "from-google" {
+		t.Fatalf("want Google key response, got %+v", res)
+	}
+	if len(calls) != 1 || calls[0] != "custom" {
+		t.Fatalf("want only custom, got %v", calls)
+	}
+}
+
+// 没有任何目录认领的视频名字，AI Studio 又不就绪：返回端点不匹配，
+// 而不是「没有符合条件的 AI Studio 账户」。
+func TestChatUnclaimedVideoReturnsUnsupportedEndpoint(t *testing.T) {
+	var calls []string
+	aistudio := &recordingEngine{fakeEngine: fakeEngine{name: "aistudio", ready: false}, calls: &calls}
+	google := &recordingEngine{fakeEngine: fakeEngine{name: "custom", ready: true, models: []string{"gemini-2.5-flash"}}, calls: &calls}
+	m := newTestManager(aistudio, google)
+
+	_, err := m.Chat(context.Background(), model.ChatRequest{Model: "veo-3.1"})
+	if !engine.IsUnsupportedEndpoint(err) {
+		t.Fatalf("want unsupported_endpoint, got %v", err)
+	}
+	if strings.Contains(err.Error(), "AI Studio") || strings.Contains(err.Error(), "没有符合条件") {
+		t.Fatalf("unclaimed video must not blame AI Studio accounts: %v", err)
+	}
+	if len(calls) != 0 {
+		t.Fatalf("unclaimed video must not be forwarded, got %v", calls)
+	}
+}
+
+// 没人认领、但能在 chat 里出媒体的引擎就绪时，视频名字仍走它。
+func TestChatUnclaimedVideoUsesReadyMediaEngine(t *testing.T) {
+	var calls []string
+	aistudio := &recordingEngine{fakeEngine: fakeEngine{name: "aistudio", ready: true}, calls: &calls, text: "media"}
+	m := newTestManager(&mediaChatEngine{aistudio})
+
+	res, err := m.Chat(context.Background(), model.ChatRequest{Model: "veo-3.1"})
+	if err != nil {
+		t.Fatalf("ready media engine should serve unclaimed video: %v", err)
+	}
+	if res == nil || res.Text != "media" {
+		t.Fatalf("want media engine response, got %+v", res)
+	}
+	if len(calls) != 1 || calls[0] != "aistudio" {
+		t.Fatalf("want aistudio, got %v", calls)
+	}
+}
+
+// 目录里的相近 ID 不算命中：omni1.2 不能被 omni-1.2-flash 认领。
+func TestChatNearModelIDDoesNotCountAsCatalogHit(t *testing.T) {
+	var calls []string
+	google := &recordingEngine{fakeEngine: fakeEngine{name: "custom", ready: true, models: []string{"omni-1.2-flash"}}, calls: &calls}
+	m := newTestManager(google)
+
+	_, err := m.Chat(context.Background(), model.ChatRequest{Model: "omni1.2"})
+	if !engine.IsUnsupportedEndpoint(err) {
+		t.Fatalf("near id must not claim the model, got %v", err)
+	}
+	if len(calls) != 0 {
+		t.Fatalf("near id must not receive the request, got %v", calls)
 	}
 }
 

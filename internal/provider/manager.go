@@ -1671,6 +1671,19 @@ func (m *Manager) matchCoreCatalog(modelName string) (engine.Engine, bool) {
 	return nil, false
 }
 
+// engineClaimsModel 选中的引擎是不是真的在自己目录里声明了这个模型。
+// matchEngine 对 omni / veo 这类名字会在目录落空时把 aistudio 当作专属兜底，
+// 那种归属不算认领：视频用途闸门只给真正声明过的供应商让路。
+func (m *Manager) engineClaimsModel(eng engine.Engine, modelName string) bool {
+	if eng == nil || !engineHasModel(eng, modelName) {
+		return false
+	}
+	if _, ok := eng.(engine.ModelAvailability); ok {
+		return engineCanServeModel(eng, modelName)
+	}
+	return true
+}
+
 // engineHasModel 引擎目录是否包含该模型（大小写不敏感）。
 // Google OpenAI 兼容端点的目录 id 带 models/ 前缀，两侧均做去前缀的宽松匹配，
 // 客户端用裸名或带前缀名都能命中。
@@ -2131,21 +2144,6 @@ func (m *Manager) resolveChatEngine(req model.ChatRequest) (engine.Engine, model
 // 探测请求跳过上下架闸门，并允许从已下架模型原有的承接引擎/备胎里选路，
 // 这样「测试」才能反映上游真实状态，也能把误关的模型测回来后重新开放。
 func (m *Manager) resolveChatEngineCtx(ctx context.Context, req model.ChatRequest) (engine.Engine, model.ChatRequest, error) {
-	// 用途闸门：音乐/视频/向量模型走 /v1/chat/completions 一定拿不到结果。
-	// 第三方 OpenAI 兼容端点只会把请求原样发出去，然后被上游以
-	// “Unhandled generated data mime type: audio/mpeg” 之类的 400 拒掉。
-	// 能出媒体（引擎B 原生）就交给它，否则直接给调用方一个能看懂的 400。
-	kind := m.kindOf(req.Model)
-	if model.ChatIncompatibleKind(kind) {
-		if mediaEng, ok := m.chatMediaEngine(); ok {
-			if !mediaEng.Ready() {
-				return nil, req, engine.UnavailableError(mediaEng)
-			}
-			return mediaEng, req, nil
-		}
-		return nil, req, engine.NewUnsupportedEndpoint(req.Model, kind)
-	}
-
 	// 管理台探测要能验证已下架的模型：跳过上下架闸门，否则永远只能得到
 	// 「已下架」，误关后无法通过检查恢复。
 	probe := isProbeRequest(ctx)
@@ -2160,6 +2158,19 @@ func (m *Manager) resolveChatEngineCtx(ctx context.Context, req model.ChatReques
 	} else {
 		eng, owned = m.pickEngine(req.Model)
 	}
+
+	// 视频名字的用途闸门放在目录匹配之后：实时目录里有这个完整 ID 的供应商
+	// （如 Google API Key 的 omni1.2）优先接单，请求按 OpenAI 兼容格式原样转发。
+	// 只有没人认领时才交给能在 chat 里出媒体的引擎；它不就绪就返回 400，
+	// 告诉调用方改走 POST /v1/videos，而不是「没有符合条件的 AI Studio 账户」。
+	kind := m.kindOf(req.Model)
+	if model.ChatIncompatibleKind(kind) && !m.engineClaimsModel(eng, req.Model) {
+		if mediaEng, ok := m.chatMediaEngine(); ok && mediaEng.Ready() {
+			return mediaEng, req, nil
+		}
+		return nil, req, engine.NewUnsupportedEndpoint(req.Model, kind)
+	}
+
 	if eng == nil {
 		return nil, req, engine.NewModelNotFound(req.Model, m.ownershipHint(req.Model))
 	}
