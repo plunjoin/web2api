@@ -1,7 +1,8 @@
 // video.go 长任务视频的跨引擎公共类型。
 //
-// 视频是「提交 → 轮询 → 下载」三段式，AI Studio 原生 Veo 与 Google Flow
-// 两套协议的请求/响应结构完全不同，但网关层只关心这四件事：
+// 视频是「提交 → 轮询 → 下载」三段式，各家供应商的请求/响应结构完全不同
+// （AI Studio 原生协议、Google Flow 协议、后续接入的第三方视频端点），
+// 但网关层只关心这四件事：
 //
 //   - 提交任务（拿到一个 operation ID）
 //   - 轮询任务状态（完成 / 失败 / 进行中）
@@ -9,7 +10,7 @@
 //   - 记住这个 operation 属于哪个账号
 //
 // 所以把「网关看得见」的那部分抽到这里：网关与 provider.Manager 只依赖
-// engine 包的类型，具体引擎（aistudio / flow）自己实现 VideoEngine 接口。
+// engine 包的类型，具体引擎（aistudio / flow / …）自己实现 VideoEngine 接口。
 package engine
 
 import (

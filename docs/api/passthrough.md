@@ -19,7 +19,7 @@
 音乐模型（Lyria 等）支持 **`/v1/chat/completions` 与 `/v1/music/generations` 双向互通**：
 - 调用 `/v1/chat/completions` 时，网关自动适配底层引擎（AI Studio `native`、Custom 的 Gemini API Key 或第三方音乐端点），将生成的音频以 `![media](data:audio/mpeg;base64,...)` 写入对话响应；
 - 调用 `POST /v1/music/generations` 时，若上游无原生音乐透传端点，网关会自动转为内部生成并提取音频返回。
-视频模型（Veo）为异步长任务，请走专用端点 `/v1/videos`，直接发到 `/v1/chat/completions`（非引擎 B `native`）会返回 `400 unsupported_endpoint`。
+视频模型为异步长任务，请走专用端点 `/v1/videos`，直接发到 `/v1/chat/completions`（非 AI Studio `native`）会返回 `400 unsupported_endpoint`。
 
 透传请求仍然使用 `Authorization: Bearer sk-...`。JSON 请求使用 `Content-Type: application/json`，二进制内容使用 `application/octet-stream`。路径和请求体字段由对应上游协议决定，使用前请确认配置中的 `mode: upstream`（按模型路由不受此限制）。
 
@@ -31,6 +31,6 @@
 
 原生协议内部的上传 / Drive 引用能力不代表网关已实现官方 Files API。官方 data / uri 输入、Files 生命周期、交互存储、工具和后台回调的参数说明见[Gemini 参数与差距](/api/gemini)及[中文参考详解](/api/gemini-reference)。
 
-`POST /v1/videos`、`GET /v1/videos/{id}`、`GET /v1/videos/{id}/content` 固定使用原生 Veo 适配，在 upstream 模式下不会透传，调用会返回未启用原生协议的错误。
+`POST /v1/videos`、`GET /v1/videos/{id}`、`GET /v1/videos/{id}/content` 固定使用原生视频适配，在 upstream 模式下不会透传，调用会返回未启用原生协议的错误。
 
 默认 native 模式的图片/音频生成使用 `/v1/chat/completions`；图片/音频专用透传路径在该模式下且模型未命中 custom 目录时返回 `502`。透传只替换为服务端配置的上游认证，保留请求方法、路径、Content-Type 和请求体，以及上游响应状态、响应头和正文；字段支持范围及默认值由上游决定。

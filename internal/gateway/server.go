@@ -102,7 +102,7 @@ func (s *Server) Handler() http.Handler {
 	// OpenAI Responses 协议兼容端点：供 Codex 等只讲 Responses 的客户端直连，
 	// 避免再经本地路由做协议转换。
 	mux.HandleFunc("POST /v1/responses", s.withAuth(s.handleResponses))
-	// Veo 视频长任务：创建、轮询和下载结果。
+	// 视频生成长任务：创建、轮询和下载结果。
 	mux.HandleFunc("POST /v1/videos", s.withAuth(s.handleCreateVideo))
 	mux.HandleFunc("GET /v1/videos/{id}/content", s.withAuth(s.handleVideoContent))
 	mux.HandleFunc("GET /v1/videos/{id}", s.withAuth(s.handleGetVideo))

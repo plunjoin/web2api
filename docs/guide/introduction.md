@@ -28,15 +28,15 @@ web2api 是一个自托管的 AI 号池网关。它把账号池、请求调度�
 
 | 引擎 | 账号来源 | 适合场景 |
 | --- | --- | --- |
-| A：Gemini 网页 | Gemini 网页 Cookie 会话 | 文本对话和兼容的轻量请求 |
-| B：AI Studio | AI Studio `storage-state.json` | 多模态、Veo、更多模型能力 |
+| Gemini Web | Gemini 网页 Cookie 会话 | 文本对话和兼容的轻量请求 |
+| AI Studio | AI Studio `storage-state.json` | 多模态、视频生成、更多模型能力 |
 | 订阅引擎 | codex / workbuddy 的授权凭据 | 复用订阅制额度 |
 | custom | 任意 OpenAI 兼容上游的 Base URL + API Key | 接入第三方供应商 |
 
 路由按「**谁声明谁接**」：显式配置（`routing.engine_geminiweb/aistudio_models`、`routing.engine_models`）
 优先，其次按订阅/custom 目录与引擎实时目录精确命中。命中即专属——引擎不可用时返回该引擎
-的真实错误，不会换到别的引擎；多模态关键词（image / veo / lyria…）只交给引擎 B；
-没有任何引擎声明该模型时返回 `404 model_not_found`。音乐模型支持 `/v1/chat/completions` 与 `/v1/music/generations` 双向调用；视频模型不能走 `/v1/chat/completions`（引擎 B native 除外），请使用 `/v1/videos`。
+的真实错误，不会换到别的引擎；多模态关键词（image / veo / lyria…）只交给 AI Studio；
+没有任何引擎声明该模型时返回 `404 model_not_found`。音乐模型支持 `/v1/chat/completions` 与 `/v1/music/generations` 双向调用；视频模型不能走 `/v1/chat/completions`（AI Studio native 除外），请使用 `/v1/videos`。
 
 ## 数据和安全边界
 

@@ -61,7 +61,7 @@
 | `previous_interaction_id` | 服务端续接历史 | 尚未实现；客户端需在 `messages` 中携带文本历史 |
 | `store` | 是否存储官方交互 | 尚未实现；本地账号池 / Redis 会话不等同于官方交互存储 |
 | `stream` | 官方 SSE | 网关同名字段控制兼容聊天 SSE；不提供 step 事件和 event_id |
-| `background` | 立即返回交互 ID，后台执行 | 尚未实现；Veo 独立长任务不能等价替代 Interactions 后台执行 |
+| `background` | 立即返回交互 ID，后台执行 | 尚未实现；视频独立长任务不能等价替代 Interactions 后台执行 |
 | `service_tier` | `standard` / `flex` / `priority` / `deferred` | 未开放；网页账号权益选择不等同于客户端可指定官方服务等级 |
 | `safety_settings` | 内容安全阈值和方法 | 未开放自定义设置；GenerateContent 编码使用内部 observedSafetySettings，且官方资料存在支持范围冲突 |
 | `environment` | 远程沙箱配置或环境 ID | 尚未实现 |
@@ -71,7 +71,7 @@
 | `cached_content` | 显式缓存引用，仅 OpenAPI 保留 | 未开放；附件指出概览页称尚不支持，待确认 |
 | `response_mime_type` | 旧输出 MIME 字段 | HTTP 未映射；内部同名私有协议字段仍存在，官方 Interactions 已废弃 |
 | `response_modalities` | 旧模态数组 | HTTP 未映射；内部根据模型设置旧私有协议模态，官方新请求改用 response_format |
-| `id`、`created`、`updated`、`status`、`steps`、`usage`、`errors`、`environment_id` | 输出 / 诊断字段，具体所属 schema 见完整表 | 不应放到创建请求中；网关返回自己的聊天或 Veo 结构 |
+| `id`、`created`、`updated`、`status`、`steps`、`usage`、`errors`、`environment_id` | 输出 / 诊断字段，具体所属 schema 见完整表 | 不应放到创建请求中；网关返回自己的聊天或视频结构 |
 
 ## generation_config 全部参数
 
@@ -85,7 +85,7 @@
 | `tool_choice` | `auto` / `any` / `none` / `validated` 或 allowed_tools 对象 | 内部 Tools.ToolConfig.Mode 只接受 auto / none，未实现 any / validated / allowed_tools；HTTP 未映射 |
 | `speech_config` | SpeechConfig[] 或 `{speakers: SpeechConfig[]}` | 内部 SpeechConfig 支持 VoiceName / Speakers / Mode；与官方 voice / language / speaker 形状不同，尤其没有 language 字段；HTTP 未映射 |
 | `transcription_config` | 自定义词汇、语言、逐字 / 智能模式 | 内部支持 WordTimestamps / SpeakerLabels / CustomVocabulary / LanguageCodes / SmartTranscription；与官方 mode 多态结构不同；HTTP 没有音频输入或配置映射 |
-| `video_config.task` | `text_to_video` / `image_to_video` / `reference_to_video` / `edit` / `extend` | 没有此官方对象。AI Studio Veo 路由当前只支持文本生成视频。Flow 另有 i2v / r2v / extend 基础型号，可用 `image_urls`；任务类型由所选模型决定 |
+| `video_config.task` | `text_to_video` / `image_to_video` / `reference_to_video` / `edit` / `extend` | 没有此官方对象。AI Studio 视频路由当前只支持文本生成视频。Flow 另有 i2v / r2v / extend 基础型号，可用 `image_urls`；任务类型由所选模型决定 |
 | `temperature`、`top_p` | number，OpenAPI 标记 deprecated | HTTP 同名字段传入 native Config 或兼容上游；某些私有 Interaction 路径不编码它们，不保证所有模型生效 |
 | `image_config.aspect_ratio`、`image_config.image_size` | 旧图像配置，deprecated | 不是这个旧对象，也不是 `response_format`。尺寸用顶层 `image_size`（`512`、`1K`、`2K`、`4K`；AI Studio 要求 K 大写，Flow 大小写均可）。Flow 还可用顶层 `aspect_ratio` 选画幅 |
 
@@ -98,11 +98,11 @@
 | text | `type: "text"`、`mime_type`（text/plain、application/json）、`schema` | 内部有 ResponseMIMEType / ResponseSchema，但 HTTP 未映射；在提示词里要求 JSON 不等同于服务端 schema 校验 |
 | image | `type: "image"`、`aspect_ratio`、`image_size`、`mime_type`、`delivery` | 不能传这个对象。尺寸用聊天顶层 `image_size`。Markdown 输出仍不能保证指定 MIME 或交付方式 |
 | audio | `type: "audio"`、`mime_type`、`sample_rate`、`bit_rate`、`delivery` | HTTP 未映射声音 / 编码 / 采样率 / 码率 / 交付方式；结果按实际 MIME 处理 |
-| video | `type: "video"`、`aspect_ratio`、`resolution`、`duration`、`delivery`、`gcs_uri` | 不能传此对象，也不能据此启用 Omni 编辑 / 延长或 GCS 输出。Omni 聊天用顶层 `resolution`（`4k` 小写 k）。Veo 长任务用 `POST /v1/videos` 的 `size`，并配 `seconds` |
+| video | `type: "video"`、`aspect_ratio`、`resolution`、`duration`、`delivery`、`gcs_uri` | 不能传此对象，也不能据此启用 Omni 编辑 / 延长或 GCS 输出。Omni 聊天用顶层 `resolution`（`4k` 小写 k）。视频长任务用 `POST /v1/videos` 的 `size`，并配 `seconds` |
 
 图片完整宽高比为 `1:1`、`2:3`、`3:2`、`3:4`、`4:3`、`4:5`、`5:4`、`9:16`、`16:9`、`21:9`、`1:8`、`8:1`、`1:4`、`4:1`；尺寸为 `512`、`1K`、`2K`、`4K`，K 大写。字段枚举是协议范围，不代表每个图像模型支持全部值。图像输出 MIME 在参考中仅声明 image/jpeg，而部分指南使用 image/png，保留待确认状态。
 
-音频输出枚举为 audio/mp3、audio/ogg_opus、audio/l16、audio/wav、audio/alaw、audio/mulaw；视频输出比例为 16:9 / 9:16，分辨率为 360p / 720p / 1080p / 4k。官方 duration 是带单位的字符串，如 `"8s"`；网关 Veo 的 seconds 为整数或整数文本，如 `8` / `"8"`。
+音频输出枚举为 audio/mp3、audio/ogg_opus、audio/l16、audio/wav、audio/alaw、audio/mulaw；视频输出比例为 16:9 / 9:16，分辨率为 360p / 720p / 1080p / 4k。官方 duration 是带单位的字符串，如 `"8s"`；网关视频长任务的 seconds 为整数或整数文本，如 `8` / `"8"`。
 
 官方 `delivery: "inline"` 表示 Content.data 中的裸 base64，`delivery: "uri"` 表示 URI。网关 native 则把媒体包装为 `![media](data:...)` 或 URL，并写入聊天 content；客户端不能套用官方 steps 提取逻辑。
 
@@ -165,7 +165,7 @@ Content 的 MIME 枚举、每一种 Annotation 的全部属性、各 Step 和增
 
 | 官方结构 | web2api 实际情况 |
 | --- | --- |
-| Interaction.id / status / created / updated / environment_id / continuation_token / errors | 返回自己的 chatcmpl ID、Unix created 和固定兼容 finish_reason；没有完整交互状态；Veo 状态是另一套任务结构 |
+| Interaction.id / status / created / updated / environment_id / continuation_token / errors | 返回自己的 chatcmpl ID、Unix created 和固定兼容 finish_reason；没有完整交互状态；视频状态是另一套任务结构 |
 | steps 中的 model_output.content | 聊天正文 / 媒体链接放到 choices[0].message.content，流式放到 choices[0].delta.content |
 | thought.summary / signature | 内部能解码部分 reasoning 和签名事件，但 provider.generate 只消费文本、媒体、结束、错误；其他事件不会以官方对象传给客户端 |
 | function_call / function_result 与内置工具结果 | 没有完整结构化返回与客户端工具执行闭环 |

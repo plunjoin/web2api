@@ -633,7 +633,7 @@ func (e *NativeEngine) ChatStreamSink(ctx context.Context, req model.ChatRequest
 	return e.generate(ctx, req, sink)
 }
 
-// GenerateVideo 创建 Veo 长任务。视频协议与聊天 GenerateContent 是两套
+// GenerateVideo 创建视频长任务。视频协议与聊天 GenerateContent 是两套
 // 独立的 AI Studio RPC，必须通过 PooledService 取得账号租约后调用。
 func (e *NativeEngine) GenerateVideo(ctx context.Context, request VideoRequest) (VideoOperation, error) {
 	if e.service == nil {
@@ -642,7 +642,7 @@ func (e *NativeEngine) GenerateVideo(ctx context.Context, request VideoRequest) 
 	return e.service.GenerateVideo(ctx, request)
 }
 
-// GetGenerateVideoOperation 查询 Veo 长任务状态。
+// GetGenerateVideoOperation 查询视频长任务状态。
 func (e *NativeEngine) GetGenerateVideoOperation(ctx context.Context, operationID string) (VideoOperation, error) {
 	if e.service == nil {
 		return VideoOperation{}, errors.New("AI Studio 未初始化")
@@ -650,7 +650,7 @@ func (e *NativeEngine) GetGenerateVideoOperation(ctx context.Context, operationI
 	return e.service.GetGenerateVideoOperation(ctx, operationID)
 }
 
-// DownloadVideoFile 下载已完成 Veo 任务绑定的媒体文件。
+// DownloadVideoFile 下载已完成视频任务绑定的媒体文件。
 func (e *NativeEngine) DownloadVideoFile(ctx context.Context, fileID string) (MediaStream, error) {
 	if e.service == nil {
 		return MediaStream{}, errors.New("AI Studio 未初始化")

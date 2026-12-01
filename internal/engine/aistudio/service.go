@@ -202,7 +202,7 @@ func (t *WorkerProtectedTransport) prepareProtectedRequest(
 	return lease, worker, rpc, nil
 }
 
-// DoProtectedVideo 写入 Veo fresh proof 后发送请求
+// DoProtectedVideo 写入 fresh proof 后发送请求
 func (t *WorkerProtectedTransport) DoProtectedVideo(ctx context.Context, request VideoRequest, rpc RPCRequest) (*RPCResponse, error) {
 	modelID := strings.TrimPrefix(strings.TrimSpace(request.Model), "models/")
 	return t.doPrepared(ctx, request.Prompt, 8, AccountSelection{

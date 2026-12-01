@@ -47,7 +47,7 @@ type ProtectedTransport interface {
 	DoProtected(context.Context, GenerateRequest, RPCRequest) (*RPCResponse, error)
 }
 
-// VideoProtectedTransport 原子完成 Veo fresh WAA proof、field 8 写入和同 context 发送
+// VideoProtectedTransport 原子完成视频请求的 fresh WAA proof、field 8 写入和同 context 发送
 type VideoProtectedTransport interface {
 	DoProtectedVideo(context.Context, VideoRequest, RPCRequest) (*RPCResponse, error)
 }

@@ -19,13 +19,13 @@ type VideoService interface {
 	DownloadFile(context.Context, string) (MediaStream, error)
 }
 
-// VideoImage 表示 Veo 起始帧
+// VideoImage 表示视频起始帧
 type VideoImage struct {
 	InlineData *Blob
 	File       *FileRef
 }
 
-// VideoRequest 表示一次 Veo 长任务请求
+// VideoRequest 表示一次视频长任务请求
 type VideoRequest struct {
 	Model             string
 	Prompt            string
@@ -39,7 +39,7 @@ type VideoRequest struct {
 	RecoverWAARuntime func(context.Context, string, error) (bool, error)
 }
 
-// VideoOperation 表示 Veo 私有长任务状态
+// VideoOperation 表示上游私有长任务状态
 type VideoOperation struct {
 	ID              string
 	Done            bool
@@ -91,16 +91,16 @@ func encodeVideoImage(image *VideoImage) (any, any, error) {
 		return nil, nil, nil
 	}
 	if (image.InlineData == nil) == (image.File == nil) {
-		return nil, nil, fmt.Errorf("Veo 起始帧必须且只能设置 inline data 或 Drive file")
+		return nil, nil, fmt.Errorf("视频起始帧必须且只能设置 inline data 或 Drive file")
 	}
 	if image.InlineData != nil {
 		if !strings.HasPrefix(strings.ToLower(image.InlineData.MIME), "image/") || len(image.InlineData.Data) == 0 {
-			return nil, nil, fmt.Errorf("Veo inline 起始帧需要图片 MIME 和数据")
+			return nil, nil, fmt.Errorf("inline 起始帧需要图片 MIME 和数据")
 		}
 		return []any{image.InlineData.MIME, base64.StdEncoding.EncodeToString(image.InlineData.Data)}, nil, nil
 	}
 	if strings.TrimSpace(image.File.ID) == "" {
-		return nil, nil, fmt.Errorf("Veo Drive 起始帧缺少文件 ID")
+		return nil, nil, fmt.Errorf("Drive 起始帧缺少文件 ID")
 	}
 	return nil, []any{image.File.ID}, nil
 }
@@ -209,7 +209,7 @@ func decodePolledVideoOperation(operation VideoOperation, root []json.RawMessage
 	return operation, nil
 }
 
-// GenerateVideo 创建 Veo 长任务
+// GenerateVideo 创建视频长任务
 func (c *Client) GenerateVideo(ctx context.Context, request VideoRequest) (VideoOperation, error) {
 	request = normalizeVideoRequest(request)
 	entry, err := c.modelEntry(ctx, request.AccountID, request.Model)
@@ -239,7 +239,7 @@ func (c *Client) GenerateVideo(ctx context.Context, request VideoRequest) (Video
 	return operation, nil
 }
 
-// GetGenerateVideoOperation 读取 Veo 长任务当前状态
+// GetGenerateVideoOperation 读取视频长任务当前状态
 func (c *Client) GetGenerateVideoOperation(ctx context.Context, accountID string, operationID string) (VideoOperation, error) {
 	body, err := EncodeGetGenerateVideoOperationRequest(operationID)
 	if err != nil {

@@ -14,7 +14,7 @@ native 模式将 system 消息拼为系统提示、assistant 作为历史回复�
 
 Gemini 新官方协议使用 steps 与带 type 的 response_format；旧 outputs、response_mime_type、response_modalities、generation_config.image_config 不能作为新官方请求示例。内部 AI Studio 私有 RPC 的字段不等同于公开 API，不能仅根据公开字段改名判断已支持。
 
-交互存储、查询、取消、删除、后台执行、webhook、continuation_token 或 last_event_id 恢复均使用官方 Interactions 路由，由 Google 实际执行。Veo /v1/videos 是独立长任务协议。其他官方资源（agent、环境、声音、检索配置等）也通过官方后端转发，字段与账号权限由 Google 校验。
+交互存储、查询、取消、删除、后台执行、webhook、continuation_token 或 last_event_id 恢复均使用官方 Interactions 路由，由 Google 实际执行。视频生成走 /v1/videos，是独立长任务协议。其他官方资源（agent、环境、声音、检索配置等）也通过官方后端转发，字段与账号权限由 Google 校验。
 
 HTTP 聊天读取上限为 8 MiB。非流式 usage 按文本字符长度估算，不是 Google 权威计费；不返回官方思考、缓存、工具、分模态统计。媒体以 Markdown 链接放入 content。SSE 使用 choices[].delta.content 和 [DONE]，不提供官方 step 事件、event_id 或 thought signature；流开始后失败可能输出 [Error] 文本。`
 

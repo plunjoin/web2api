@@ -9,7 +9,7 @@ const mediaAPIOverview = `所有生成请求使用 Authorization: Bearer sk-...�
 | --- | --- | --- |
 | 图片生成 | POST /v1/images/generations（原生接口，或 POST /v1/chat/completions 选择图片模型） | POST /v1/images/generations，需上游实现该接口 |
 | 音频生成 | POST /v1/chat/completions，选择 TTS/音频模型 | POST /v1/audio/speech，需上游实现该接口 |
-| Veo 视频 | POST /v1/videos → GET /v1/videos/{id} → GET /v1/videos/{id}/content | 这三条标准视频路由仍要求 native 模式，不能当作上游视频透传使用 |
+| 视频生成 | POST /v1/videos → GET /v1/videos/{id} → GET /v1/videos/{id}/content | 这三条标准视频路由仍要求 native 模式，不能当作上游视频透传使用 |
 
 native 图片和音频生成返回聊天 JSON，媒体位于 choices[0].message.content 中的 Markdown 链接，通常是 data:MIME;base64,...。图片/音频专用透传接口直接保留上游的响应结构。
 
@@ -45,7 +45,7 @@ const nativeMediaDescription = `## 图片生成（AI Studio native）
 
 image_size 是图片输出边长，取值 512、1K、2K、4K。AI Studio 要求 K 大写；Flow 大小写均可。Flow 公开图片模型只有 gemini-3.1-flash-image 和 gemini-3.1-flash-lite-image，分辨率和画幅用 image_size、aspect_ratio，不必再按后缀选型号。旧的带后缀 ID 仍是别名；显式传 1K/512 表示不放大。图片请求需要足够大的 max_tokens；省略时本机曾返回 HTTP 200 且正文为空，max_tokens 2048 配 image_size 4K 返回过 image/jpeg、5504x3072。
 
-resolution 是 Omni 视频分辨率，取值 360p、720p、1080p、4k，4k 的 k 小写。gemini-omni-1.1-flash 配 resolution 4k 返回过 video/mp4、h264、3840x2160。Veo 长任务不要用这个字段，改走 /v1/videos 的 size。
+resolution 是 Omni 视频分辨率，取值 360p、720p、1080p、4k，4k 的 k 小写。gemini-omni-1.1-flash 配 resolution 4k 返回过 video/mp4、h264、3840x2160。视频长任务不要用这个字段，改走 /v1/videos 的 size。
 
 image_config、speech_config、response_modalities、voice、OpenAI 的 size、n 或 response_format 仍然不会设置生成参数。原生消息适配只提取文本，不能用 image_url 或 input_audio 完成参考图编辑、音频输入。
 
@@ -78,7 +78,7 @@ func addMediaAPIDocs(spec map[string]any) {
 	chatProperties["stream"].(map[string]any)["description"] = "false 返回完整 JSON，适合先验证媒体输出；true 返回 SSE，需拼接 delta.content。"
 	chatProperties["image_size"] = map[string]any{"type": "string", "enum": []string{"512", "1K", "2K", "4K"}, "description": "图片输出边长。取值 512、1K、2K、4K。AI Studio 要求 K 大写；Flow 大小写均可。Flow 公开图片模型不再靠模型名后缀选择分辨率；显式 1K/512 表示不放大。图片请求请同时给足够大的 max_tokens，2048 已配合 4K 返回过图；省略时正文可能为空。"}
 	chatProperties["aspect_ratio"] = map[string]any{"type": "string", "example": "16:9", "description": "Flow 图片画幅，常见 16:9 / landscape、9:16 / portrait、1:1 / square、4:3、3:4。未传时沿用基础模型或旧别名的默认画幅。"}
-	chatProperties["resolution"] = map[string]any{"type": "string", "enum": []string{"360p", "720p", "1080p", "4k"}, "description": "Omni 聊天视频分辨率。4k 的 k 小写。不是 Veo / Flow 长任务的 size。"}
+	chatProperties["resolution"] = map[string]any{"type": "string", "enum": []string{"360p", "720p", "1080p", "4k"}, "description": "Omni 聊天视频分辨率。4k 的 k 小写。不是 /v1/videos 长任务的 size。"}
 	chatProperties["max_tokens"].(map[string]any)["description"] = "输出 token 上限。图片生成不要省略；本机省略时曾 HTTP 200 且没有图片，2048 配 image_size 4K 返回过图。"
 	schemas["ChatMessage"].(map[string]any)["properties"].(map[string]any)["content"] = map[string]any{
 		"description": "推荐使用字符串。结构化内容中，当前 native 模式只提取 type=text 的文本段。",

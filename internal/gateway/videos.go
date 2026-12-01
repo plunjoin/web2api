@@ -16,8 +16,8 @@ import (
 	"web2api/internal/store"
 )
 
-// videoCreateRequest 是 OpenAI 风格的视频创建请求。Veo 的实际 RPC 是
-// GenerateVideo 长任务，创建后需要通过 GET /v1/videos/{id} 轮询。
+// videoCreateRequest 是 OpenAI 风格的视频创建请求。上游实际是 GenerateVideo
+// 长任务，创建后需要通过 GET /v1/videos/{id} 轮询。
 type videoCreateRequest struct {
 	Model           string          `json:"model"`
 	Prompt          string          `json:"prompt"`

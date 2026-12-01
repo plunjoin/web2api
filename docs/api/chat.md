@@ -17,7 +17,7 @@
 | `user` | string | HTTP 可解析，但未用于生成请求或用户隔离 | 未发送到上游 |
 | `image_size` | `512` / `1K` / `2K` / `4K` | 图片模型的输出边长。AI Studio 要求 K 大写；Flow 大小写均可。Flow 公开图片模型只有 `gemini-3.1-flash-image` 和 `gemini-3.1-flash-lite-image`，不再靠模型名后缀选分辨率；显式 `1K` / `512` 表示不放大。省略 `max_tokens` 时 AI Studio 可能 HTTP 200 但没有图片，`2048` 已配合 `4K` 返回过图 | 未作为同名字段保证转发 |
 | `aspect_ratio` | `16:9` / `9:16` / `1:1` / `4:3` / `3:4`，或 landscape / portrait / square | Flow 图片画幅。未传时沿用基础模型或旧别名的默认画幅 | 未作为同名字段保证转发 |
-| `resolution` | `360p` / `720p` / `1080p` / `4k`；`4k` 的 k 小写 | Omni 等视频聊天模型的输出分辨率，例如 `gemini-omni-1.1-flash`。不要把 Veo / Flow 长任务的 `size` 用在这里 | 未作为同名字段保证转发 |
+| `resolution` | `360p` / `720p` / `1080p` / `4k`；`4k` 的 k 小写 | Omni 等视频聊天模型的输出分辨率，例如 `gemini-omni-1.1-flash`。不要把视频长任务的 `size` 用在这里 | 未作为同名字段保证转发 |
 
 Gemini Web 的原生网页模式把消息拼成文本提示词，不映射 temperature、top_p、max_tokens 或 user。Gemini Web 的远程 upstream 模式使用上表的兼容上游传递规则。
 
@@ -70,7 +70,7 @@ curl -N http://localhost:8800/v1/chat/completions \
 
 原生模式生成图片、Omni 视频或音频时，在此接口选择对应模型。结果通过 `choices[0].message.content` 中的 Markdown 媒体链接返回，详见[图片生成](/api/images)与[音频生成](/api/audio)。
 
-图片尺寸用顶层 `image_size`（`512`、`1K`、`2K`、`4K`）。AI Studio 要求 K 大写，并给出足够大的 `max_tokens`。Flow 图片还可用顶层 `aspect_ratio` 选画幅，旧的带后缀 ID 仍是别名。Omni 视频分辨率用顶层 `resolution`（`360p`、`720p`、`1080p`、`4k`，k 小写），不要把 Veo / Flow 长任务的 `size` 用在这里。
+图片尺寸用顶层 `image_size`（`512`、`1K`、`2K`、`4K`）。AI Studio 要求 K 大写，并给出足够大的 `max_tokens`。Flow 图片还可用顶层 `aspect_ratio` 选画幅，旧的带后缀 ID 仍是别名。Omni 视频分辨率用顶层 `resolution`（`360p`、`720p`、`1080p`、`4k`，k 小写），不要把视频长任务的 `size` 用在这里。
 
 ```json
 {

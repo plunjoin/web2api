@@ -701,8 +701,8 @@ Configuration for the Antigravity agent runtime. Provides server-side control ov
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>arguments</code> | <code>string</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"arguments_delta"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>arguments</code> | <code>string</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"arguments_delta"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## AudioContent {#schema-audiocontent}
 
@@ -764,13 +764,13 @@ Audio payload used for voice creation.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>channels</code> | <code>integer (int32)</code> | 可选 | 未注明 | The number of audio channels. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>data</code> | <code>string (byte)</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>mime_type</code> | <code>"audio/wav"</code> / <code>"audio/mp3"</code> / <code>"audio/aiff"</code> / <code>"audio/aac"</code> / <code>"audio/ogg"</code> / <code>"audio/flac"</code> / <code>"audio/mpeg"</code> / <code>"audio/m4a"</code> / <code>"audio/l16"</code> / <code>"audio/opus"</code> / <code>"audio/alaw"</code> / <code>"audio/mulaw"</code> / <code>"audio/webm"</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>rate</code> | <code>integer (int32)</code> | 可选；废弃 | 未注明 | Deprecated. Use sample_rate instead. The value is ignored. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>sample_rate</code> | <code>integer (int32)</code> | 可选 | 未注明 | The sample rate of the audio. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"audio"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>uri</code> | <code>string</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>channels</code> | <code>integer (int32)</code> | 可选 | 未注明 | The number of audio channels. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>data</code> | <code>string (byte)</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>mime_type</code> | <code>"audio/wav"</code> / <code>"audio/mp3"</code> / <code>"audio/aiff"</code> / <code>"audio/aac"</code> / <code>"audio/ogg"</code> / <code>"audio/flac"</code> / <code>"audio/mpeg"</code> / <code>"audio/m4a"</code> / <code>"audio/l16"</code> / <code>"audio/opus"</code> / <code>"audio/alaw"</code> / <code>"audio/mulaw"</code> / <code>"audio/webm"</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>rate</code> | <code>integer (int32)</code> | 可选；废弃 | 未注明 | Deprecated. Use sample_rate instead. The value is ignored. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>sample_rate</code> | <code>integer (int32)</code> | 可选 | 未注明 | The sample rate of the audio. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"audio"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>uri</code> | <code>string</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 枚举含义（<code>$.properties.mime_type</code>）：
 
@@ -844,8 +844,8 @@ The arguments to pass to the code execution.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>code</code> | <code>string</code> | 可选 | 未注明 | The code to be executed. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>language</code> | <code>"python"</code> | 可选 | 未注明 | Programming language of the `code`. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>code</code> | <code>string</code> | 可选 | 未注明 | The code to be executed. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>language</code> | <code>"python"</code> | 可选 | 未注明 | Programming language of the `code`. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 枚举含义（<code>$.properties.language</code>）：
 
@@ -861,9 +861,9 @@ The arguments to pass to the code execution.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>arguments</code> | [CodeExecutionCallArguments](#schema-codeexecutioncallarguments) | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"code_execution_call"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>arguments</code> | [CodeExecutionCallArguments](#schema-codeexecutioncallarguments) | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"code_execution_call"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## CodeExecutionCallStep {#schema-codeexecutioncallstep}
 
@@ -909,10 +909,10 @@ The arguments to pass to the code execution.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>is_error</code> | <code>boolean</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>result</code> | <code>string</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"code_execution_result"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>is_error</code> | <code>boolean</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>result</code> | <code>string</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"code_execution_result"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## CodeExecutionResultStep {#schema-codeexecutionresultstep}
 
@@ -1038,7 +1038,7 @@ Request message for WebhookService.CreateWebhook.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>webhook</code> | [Webhook](#schema-webhook) | 必填 | 未注明 | Required. The webhook to create. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>webhook</code> | [Webhook](#schema-webhook) | 必填 | 未注明 | Required. The webhook to create. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## Credential {#schema-credential}
 
@@ -1052,11 +1052,11 @@ Server-managed credential resource stored in Secret Manager.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>create_time</code> | <code>string (date-time)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The timestamp when the credential was created. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>id</code> | <code>string</code> | 必填；只读；官方描述：仅输出 | 未注明 | Required. Output only. Identifier. Unique identifier for the credential. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>status</code> | <code>"active"</code> / <code>"revoked"</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. Current status of the credential. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"bearer_token"</code> / <code>"oauth2"</code> / <code>"environment_variable"</code> | 可选；只读；官方描述：仅输出 | 未注明 | Required. Output only. The type of credential. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>update_time</code> | <code>string (date-time)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The timestamp when the credential was last updated. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>create_time</code> | <code>string (date-time)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The timestamp when the credential was created. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>id</code> | <code>string</code> | 必填；只读；官方描述：仅输出 | 未注明 | Required. Output only. Identifier. Unique identifier for the credential. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>status</code> | <code>"active"</code> / <code>"revoked"</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. Current status of the credential. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"bearer_token"</code> / <code>"oauth2"</code> / <code>"environment_variable"</code> | 可选；只读；官方描述：仅输出 | 未注明 | Required. Output only. The type of credential. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>update_time</code> | <code>string (date-time)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The timestamp when the credential was last updated. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 枚举含义（<code>$.properties.status</code>）：
 
@@ -1148,10 +1148,10 @@ A document content block.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>data</code> | <code>string (byte)</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>mime_type</code> | <code>"application/pdf"</code> / <code>"text/csv"</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"document"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>uri</code> | <code>string</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>data</code> | <code>string (byte)</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>mime_type</code> | <code>"application/pdf"</code> / <code>"text/csv"</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"document"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>uri</code> | <code>string</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 枚举含义（<code>$.properties.mime_type</code>）：
 
@@ -1223,15 +1223,15 @@ An execution environment for an agent.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>created</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time at which the environment was created in ISO 8601 format (YYYY-MM-DDThh:mm:ssZ). | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>file_count</code> | <code>string (int64)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The number of files in the environment, output only. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>id</code> | <code>string</code> | 必填；只读；官方描述：仅输出 | 未注明 | Required. Output only. The ID of the environment. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>last_accessed</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time at which the environment was last accessed in ISO 8601 format (YYYY-MM-DDThh:mm:ssZ). | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>network</code> | [EnvironmentNetworkEgressAllowlist](#schema-environmentnetworkegressallowlist) / <code>"disabled"</code> | 可选 | 未注明 | Network configuration for the environment. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>size_bytes</code> | <code>string (int64)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The total size of the environment files in bytes, output only. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>sources</code> | Array&lt;[Source](#schema-source)&gt; | 可选 | 未注明 | Sources to be mounted into the environment. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>status</code> | <code>"active"</code> / <code>"expired"</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The status of the environment container. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>updated</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time at which the environment was last updated in ISO 8601 format (YYYY-MM-DDThh:mm:ssZ). | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>created</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time at which the environment was created in ISO 8601 format (YYYY-MM-DDThh:mm:ssZ). | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>file_count</code> | <code>string (int64)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The number of files in the environment, output only. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>id</code> | <code>string</code> | 必填；只读；官方描述：仅输出 | 未注明 | Required. Output only. The ID of the environment. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>last_accessed</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time at which the environment was last accessed in ISO 8601 format (YYYY-MM-DDThh:mm:ssZ). | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>network</code> | [EnvironmentNetworkEgressAllowlist](#schema-environmentnetworkegressallowlist) / <code>"disabled"</code> | 可选 | 未注明 | Network configuration for the environment. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>size_bytes</code> | <code>string (int64)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The total size of the environment files in bytes, output only. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>sources</code> | Array&lt;[Source](#schema-source)&gt; | 可选 | 未注明 | Sources to be mounted into the environment. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>status</code> | <code>"active"</code> / <code>"expired"</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The status of the environment container. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>updated</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time at which the environment was last updated in ISO 8601 format (YYYY-MM-DDThh:mm:ssZ). | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 枚举含义（<code>$.properties.network.oneOf.1</code>）：
 
@@ -1274,13 +1274,13 @@ Metadata for a file or directory within an environment.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>created</code> | <code>string (date-time)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The creation time of the file/directory. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>mime_type</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The MIME type of the file (e.g., "text/python", "image/png"). Empty for directories. NOLINT | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>modified</code> | <code>string (date-time)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The modification time of the file/directory. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>name</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The name of the file or directory (e.g., "main.py" or "src"). | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>path</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The full relative path within the environment (e.g., "workspace/src/main.py"). | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>size_bytes</code> | <code>string (int64)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The size of the file/directory in bytes. NOLINT | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"file"</code> / <code>"directory"</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The type of the entry. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>created</code> | <code>string (date-time)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The creation time of the file/directory. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>mime_type</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The MIME type of the file (e.g., "text/python", "image/png"). Empty for directories. NOLINT | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>modified</code> | <code>string (date-time)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The modification time of the file/directory. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>name</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The name of the file or directory (e.g., "main.py" or "src"). | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>path</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The full relative path within the environment (e.g., "workspace/src/main.py"). | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>size_bytes</code> | <code>string (int64)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The size of the file/directory in bytes. NOLINT | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"file"</code> / <code>"directory"</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The type of the entry. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 枚举含义（<code>$.properties.type</code>）：
 
@@ -1348,8 +1348,8 @@ Error message from an interaction.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>code</code> | <code>string</code> | 可选 | 未注明 | A URI that identifies the error type. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>message</code> | <code>string</code> | 可选 | 未注明 | A human-readable error message. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>code</code> | <code>string</code> | 可选 | 未注明 | A URI that identifies the error type. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>message</code> | <code>string</code> | 可选 | 未注明 | A human-readable error message. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## ErrorEvent {#schema-errorevent}
 
@@ -1361,9 +1361,9 @@ Error message from an interaction.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>error</code> | [Error](#schema-error) | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>event_id</code> | <code>string</code> | 可选 | 未注明 | The event_id token to be used to resume the interaction stream, from this event. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>event_type</code> | <code>"error"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>error</code> | [Error](#schema-error) | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>event_id</code> | <code>string</code> | 可选 | 未注明 | The event_id token to be used to resume the interaction stream, from this event. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>event_type</code> | <code>"error"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## ExaAISearchConfig {#schema-exaaisearchconfig}
 
@@ -1442,8 +1442,8 @@ A tool that can be used by the model to search files.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"file_search_call"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"file_search_call"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## FileSearchCallStep {#schema-filesearchcallstep}
 
@@ -1479,9 +1479,9 @@ The result of the File Search.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>result</code> | Array&lt;[FileSearchResult](#schema-filesearchresult)&gt; | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"file_search_result"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>result</code> | Array&lt;[FileSearchResult](#schema-filesearchresult)&gt; | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"file_search_result"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## FileSearchResultStep {#schema-filesearchresultstep}
 
@@ -1591,10 +1591,10 @@ A function tool call step.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>is_error</code> | <code>boolean</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>name</code> | <code>string</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>result</code> | Array&lt;[FunctionResultSubContent](#schema-functionresultsubcontent)&gt; / <code>object</code> / <code>string</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"function_result"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>is_error</code> | <code>boolean</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>name</code> | <code>string</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>result</code> | Array&lt;[FunctionResultSubContent](#schema-functionresultsubcontent)&gt; / <code>object</code> / <code>string</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"function_result"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## FunctionResultStep {#schema-functionresultstep}
 
@@ -1660,8 +1660,8 @@ Response for `GetEnvironmentFiles`.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>files</code> | Array&lt;[EnvironmentFile](#schema-environmentfile)&gt; | 可选 | 未注明 | If the requested path is a directory, this contains its contents. If the requested path is a file, this contains a single entry with the file's metadata. If alt=media was specified, this is empty (content is served via `blob`). | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>next_page_token</code> | <code>string</code> | 可选 | 未注明 | Pagination token for directory listing. NOLINT | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>files</code> | Array&lt;[EnvironmentFile](#schema-environmentfile)&gt; | 可选 | 未注明 | If the requested path is a directory, this contains its contents. If the requested path is a file, this contains a single entry with the file's metadata. If alt=media was specified, this is empty (content is served via `blob`). | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>next_page_token</code> | <code>string</code> | 可选 | 未注明 | Pagination token for directory listing. NOLINT | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## GetInteractionRequest {#schema-getinteractionrequest}
 
@@ -1675,10 +1675,10 @@ Request for InteractionService.GetInteraction.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>include_input</code> | <code>boolean</code> | 可选；废弃 | 未注明 | If true, includes the input in the response. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>last_event_id</code> | <code>string</code> | 可选 | 未注明 | If set, resumes the interaction stream from the chunk after the event marked by the event id. Can only be used if `stream` is true. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>name</code> | <code>string</code> | 必填 | 未注明 | Required. The name of the interaction to retrieve. Format: interactions/&#123;interaction&#125; | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>stream</code> | <code>boolean</code> | 可选 | 未注明 | If true, streams the interaction events as Server-Sent Events. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>include_input</code> | <code>boolean</code> | 可选；废弃 | 未注明 | If true, includes the input in the response. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>last_event_id</code> | <code>string</code> | 可选 | 未注明 | If set, resumes the interaction stream from the chunk after the event marked by the event id. Can only be used if `stream` is true. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>name</code> | <code>string</code> | 必填 | 未注明 | Required. The name of the interaction to retrieve. Format: interactions/&#123;interaction&#125; | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>stream</code> | <code>boolean</code> | 可选 | 未注明 | If true, streams the interaction events as Server-Sent Events. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## GoogleMaps {#schema-googlemaps}
 
@@ -1707,7 +1707,7 @@ The arguments to pass to the Google Maps tool.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>queries</code> | Array&lt;<code>string</code>&gt; | 可选 | 未注明 | The queries to be executed. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>queries</code> | Array&lt;<code>string</code>&gt; | 可选 | 未注明 | The queries to be executed. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## GoogleMapsCallDelta {#schema-googlemapscalldelta}
 
@@ -1719,9 +1719,9 @@ The arguments to pass to the Google Maps tool.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>arguments</code> | [GoogleMapsCallArguments](#schema-googlemapscallarguments) | 可选 | 未注明 | The arguments to pass to the Google Maps tool. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"google_maps_call"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>arguments</code> | [GoogleMapsCallArguments](#schema-googlemapscallarguments) | 可选 | 未注明 | The arguments to pass to the Google Maps tool. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"google_maps_call"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## GoogleMapsCallStep {#schema-googlemapscallstep}
 
@@ -1762,8 +1762,8 @@ The result of the Google Maps.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>places</code> | Array&lt;[Places](#schema-places)&gt; | 可选 | 未注明 | The places that were found. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>widget_context_token</code> | <code>string</code> | 可选 | 未注明 | Resource name of the Google Maps widget context token. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>places</code> | Array&lt;[Places](#schema-places)&gt; | 可选 | 未注明 | The places that were found. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>widget_context_token</code> | <code>string</code> | 可选 | 未注明 | Resource name of the Google Maps widget context token. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## GoogleMapsResultDelta {#schema-googlemapsresultdelta}
 
@@ -1775,9 +1775,9 @@ The result of the Google Maps.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>result</code> | Array&lt;[GoogleMapsResult](#schema-googlemapsresult)&gt; | 可选 | 未注明 | The results of the Google Maps. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"google_maps_result"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>result</code> | Array&lt;[GoogleMapsResult](#schema-googlemapsresult)&gt; | 可选 | 未注明 | The results of the Google Maps. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"google_maps_result"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## GoogleMapsResultItem {#schema-googlemapsresultitem}
 
@@ -1853,7 +1853,7 @@ The arguments to pass to Google Search.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>queries</code> | Array&lt;<code>string</code>&gt; | 可选 | 未注明 | Web search queries for the following-up web search. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>queries</code> | Array&lt;<code>string</code>&gt; | 可选 | 未注明 | Web search queries for the following-up web search. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## GoogleSearchCallDelta {#schema-googlesearchcalldelta}
 
@@ -1865,9 +1865,9 @@ The arguments to pass to Google Search.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>arguments</code> | [GoogleSearchCallArguments](#schema-googlesearchcallarguments) | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"google_search_call"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>arguments</code> | [GoogleSearchCallArguments](#schema-googlesearchcallarguments) | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"google_search_call"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## GoogleSearchCallStep {#schema-googlesearchcallstep}
 
@@ -1915,7 +1915,7 @@ The result of the Google Search.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>search_suggestions</code> | <code>string</code> | 可选 | 未注明 | Web content snippet that can be embedded in a web page or an app webview. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>search_suggestions</code> | <code>string</code> | 可选 | 未注明 | Web content snippet that can be embedded in a web page or an app webview. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## GoogleSearchResultDelta {#schema-googlesearchresultdelta}
 
@@ -1927,10 +1927,10 @@ The result of the Google Search.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>is_error</code> | <code>boolean</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>result</code> | Array&lt;[GoogleSearchResult](#schema-googlesearchresult)&gt; | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"google_search_result"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>is_error</code> | <code>boolean</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>result</code> | Array&lt;[GoogleSearchResult](#schema-googlesearchresult)&gt; | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"google_search_result"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## GoogleSearchResultItem {#schema-googlesearchresultitem}
 
@@ -2045,9 +2045,9 @@ Message that represents an arbitrary HTTP body. It should only be used for paylo
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>content_type</code> | <code>string</code> | 可选 | 未注明 | The HTTP Content-Type header value specifying the content type of the body. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>data</code> | <code>string (byte)</code> | 可选 | 未注明 | The HTTP request/response body as raw binary. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>extensions</code> | Array&lt;Map&lt;string, <code>any</code>&gt;&gt; | 可选 | 未注明 | Application specific response metadata. Must be set in the first response for streaming APIs. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>content_type</code> | <code>string</code> | 可选 | 未注明 | The HTTP Content-Type header value specifying the content type of the body. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>data</code> | <code>string (byte)</code> | 可选 | 未注明 | The HTTP request/response body as raw binary. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>extensions</code> | Array&lt;Map&lt;string, <code>any</code>&gt;&gt; | 可选 | 未注明 | Application specific response metadata. Must be set in the first response for streaming APIs. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## HybridSearch {#schema-hybridsearch}
 
@@ -2139,11 +2139,11 @@ An image content block.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>data</code> | <code>string (byte)</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>mime_type</code> | <code>"image/png"</code> / <code>"image/jpeg"</code> / <code>"image/webp"</code> / <code>"image/heic"</code> / <code>"image/heif"</code> / <code>"image/gif"</code> / <code>"image/bmp"</code> / <code>"image/tiff"</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>resolution</code> | [MediaResolution](#schema-mediaresolution) | 可选 | 未注明 | The resolution of the media. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"image"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>uri</code> | <code>string</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>data</code> | <code>string (byte)</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>mime_type</code> | <code>"image/png"</code> / <code>"image/jpeg"</code> / <code>"image/webp"</code> / <code>"image/heic"</code> / <code>"image/heif"</code> / <code>"image/gif"</code> / <code>"image/bmp"</code> / <code>"image/tiff"</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>resolution</code> | [MediaResolution](#schema-mediaresolution) | 可选 | 未注明 | The resolution of the media. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"image"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>uri</code> | <code>string</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 枚举含义（<code>$.properties.mime_type</code>）：
 
@@ -2231,35 +2231,35 @@ The Interaction resource.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>agent</code> | [AgentOption](#schema-agentoption) | 可选 | 未注明 | The name of the `Agent` used for generating the interaction. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>agent_config</code> | [AntigravityAgentConfig](#schema-antigravityagentconfig) / [CodeMenderAgentConfig](#schema-codemenderagentconfig) / [DeepResearchAgentConfig](#schema-deepresearchagentconfig) / [DynamicAgentConfig](#schema-dynamicagentconfig) | 可选 | 未注明 | Configuration parameters for the agent interaction. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>background</code> | <code>boolean</code> | 可选；仅输入 | 未注明 | Input only. Whether to run the model interaction in the background. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>cached_content</code> | <code>string</code> | 可选；废弃 | 未注明 | The name of the cached content used as context to serve the prediction. Note: only used in explicit caching, where users can have control over caching (e.g. what content to cache) and enjoy guaranteed cost savings. Format: cachedContents/&#123;cachedContent&#125; | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>continuation_token</code> | <code>string (byte)</code> | 可选 | 未注明 | Opaque token to resume a long decode. Output: set when status is INCOMPLETE and decoding can be resumed. Input: pass the latest token back unchanged in CreateInteraction to continue decoding. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>created</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Required. Output only. The time at which the response was created in ISO 8601 format (YYYY-MM-DDThh:mm:ssZ). | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>environment</code> | [EnvironmentConfig](#schema-environmentconfig) / <code>string</code> | 可选 | 未注明 | The environment configuration for the interaction. Can be an object specifying remote environment sources or a string referencing an existing environment ID. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>environment_id</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The environment ID for the interaction. Only populated if environment config is set in the request. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>errors</code> | Array&lt;[Error](#schema-error)&gt; | 可选；只读；官方描述：仅输出 | 未注明 | Output only. Diagnostic faults / platform errors recorded on the interaction. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>generation_config</code> | [GenerationConfig](#schema-generationconfig) | 可选；仅输入 | 未注明 | Input only. Configuration parameters for the model interaction. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>id</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | <code>default=""</code> | Required. Output only. A unique identifier for the interaction completion. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>input</code> | [InteractionsInput](#schema-interactionsinput) | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>labels</code> | Map&lt;string, <code>string</code>&gt; | 可选 | 未注明 | The labels with user-defined metadata for the request.  Label keys and values can be no longer than 63 characters (Unicode codepoints) and can only contain lowercase letters, numeric characters, underscores, and dashes. International characters are allowed. Label values are optional. Label keys must start with a letter. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>model</code> | [ModelOption](#schema-modeloption) | 可选 | 未注明 | The name of the `Model` used for generating the interaction. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>previous_interaction_id</code> | <code>string</code> | 可选 | 未注明 | The ID of the previous interaction, if any. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>response_format</code> | [ResponseFormat](#schema-responseformat) / Array&lt;[ResponseFormat](#schema-responseformat)&gt; | 可选 | 未注明 | Enforces that the generated response is a JSON object that complies with the JSON schema specified in this field. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>response_mime_type</code> | <code>string</code> | 可选；废弃 | 未注明 | The mime type of the response. This is required if response_format is set. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>response_modalities</code> | Array&lt;[ResponseModality](#schema-responsemodality)&gt; | 可选；废弃 | 未注明 | The requested modalities of the response (TEXT, IMAGE, AUDIO). | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>safety_settings</code> | Array&lt;[SafetySetting](#schema-safetysetting)&gt; | 可选 | 未注明 | Safety settings for the interaction. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>service_tier</code> | [ServiceTier](#schema-servicetier) | 可选 | 未注明 | The service tier for the interaction. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>status</code> | <code>"in_progress"</code> / <code>"requires_action"</code> / <code>"completed"</code> / <code>"failed"</code> / <code>"cancelled"</code> / <code>"incomplete"</code> / <code>"budget_exceeded"</code> / <code>"queued"</code> | 必填；只读；官方描述：仅输出 | 未注明 | Required. Output only. The status of the interaction. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>steps</code> | Array&lt;[Step](#schema-step)&gt; | 可选；只读；官方描述：仅输出 | 未注明 | Required. Output only. The steps that make up the interaction, when included in the response. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>store</code> | <code>boolean</code> | 可选；仅输入 | 未注明 | Input only. Whether to store the response and request for later retrieval. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>stream</code> | <code>boolean</code> | 可选；仅输入 | 未注明 | Input only. Whether the interaction will be streamed. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>system_instruction</code> | <code>string</code> | 可选 | 未注明 | System instruction for the interaction. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>tools</code> | Array&lt;[Tool](#schema-tool)&gt; | 可选 | 未注明 | A list of tool declarations the model may call during interaction. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>updated</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Required. Output only. The time at which the response was last updated in ISO 8601 format (YYYY-MM-DDThh:mm:ssZ). | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>usage</code> | [Usage](#schema-usage) | 可选；只读；官方描述：仅输出 | 未注明 | Output only. Statistics on the interaction request's token usage. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>webhook_config</code> | [WebhookConfig](#schema-webhookconfig) | 可选 | 未注明 | Optional. Webhook configuration for receiving notifications when the interaction completes. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>agent</code> | [AgentOption](#schema-agentoption) | 可选 | 未注明 | The name of the `Agent` used for generating the interaction. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>agent_config</code> | [AntigravityAgentConfig](#schema-antigravityagentconfig) / [CodeMenderAgentConfig](#schema-codemenderagentconfig) / [DeepResearchAgentConfig](#schema-deepresearchagentconfig) / [DynamicAgentConfig](#schema-dynamicagentconfig) | 可选 | 未注明 | Configuration parameters for the agent interaction. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>background</code> | <code>boolean</code> | 可选；仅输入 | 未注明 | Input only. Whether to run the model interaction in the background. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>cached_content</code> | <code>string</code> | 可选；废弃 | 未注明 | The name of the cached content used as context to serve the prediction. Note: only used in explicit caching, where users can have control over caching (e.g. what content to cache) and enjoy guaranteed cost savings. Format: cachedContents/&#123;cachedContent&#125; | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>continuation_token</code> | <code>string (byte)</code> | 可选 | 未注明 | Opaque token to resume a long decode. Output: set when status is INCOMPLETE and decoding can be resumed. Input: pass the latest token back unchanged in CreateInteraction to continue decoding. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>created</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Required. Output only. The time at which the response was created in ISO 8601 format (YYYY-MM-DDThh:mm:ssZ). | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>environment</code> | [EnvironmentConfig](#schema-environmentconfig) / <code>string</code> | 可选 | 未注明 | The environment configuration for the interaction. Can be an object specifying remote environment sources or a string referencing an existing environment ID. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>environment_id</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The environment ID for the interaction. Only populated if environment config is set in the request. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>errors</code> | Array&lt;[Error](#schema-error)&gt; | 可选；只读；官方描述：仅输出 | 未注明 | Output only. Diagnostic faults / platform errors recorded on the interaction. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>generation_config</code> | [GenerationConfig](#schema-generationconfig) | 可选；仅输入 | 未注明 | Input only. Configuration parameters for the model interaction. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>id</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | <code>default=""</code> | Required. Output only. A unique identifier for the interaction completion. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>input</code> | [InteractionsInput](#schema-interactionsinput) | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>labels</code> | Map&lt;string, <code>string</code>&gt; | 可选 | 未注明 | The labels with user-defined metadata for the request.  Label keys and values can be no longer than 63 characters (Unicode codepoints) and can only contain lowercase letters, numeric characters, underscores, and dashes. International characters are allowed. Label values are optional. Label keys must start with a letter. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>model</code> | [ModelOption](#schema-modeloption) | 可选 | 未注明 | The name of the `Model` used for generating the interaction. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>previous_interaction_id</code> | <code>string</code> | 可选 | 未注明 | The ID of the previous interaction, if any. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>response_format</code> | [ResponseFormat](#schema-responseformat) / Array&lt;[ResponseFormat](#schema-responseformat)&gt; | 可选 | 未注明 | Enforces that the generated response is a JSON object that complies with the JSON schema specified in this field. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>response_mime_type</code> | <code>string</code> | 可选；废弃 | 未注明 | The mime type of the response. This is required if response_format is set. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>response_modalities</code> | Array&lt;[ResponseModality](#schema-responsemodality)&gt; | 可选；废弃 | 未注明 | The requested modalities of the response (TEXT, IMAGE, AUDIO). | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>safety_settings</code> | Array&lt;[SafetySetting](#schema-safetysetting)&gt; | 可选 | 未注明 | Safety settings for the interaction. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>service_tier</code> | [ServiceTier](#schema-servicetier) | 可选 | 未注明 | The service tier for the interaction. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>status</code> | <code>"in_progress"</code> / <code>"requires_action"</code> / <code>"completed"</code> / <code>"failed"</code> / <code>"cancelled"</code> / <code>"incomplete"</code> / <code>"budget_exceeded"</code> / <code>"queued"</code> | 必填；只读；官方描述：仅输出 | 未注明 | Required. Output only. The status of the interaction. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>steps</code> | Array&lt;[Step](#schema-step)&gt; | 可选；只读；官方描述：仅输出 | 未注明 | Required. Output only. The steps that make up the interaction, when included in the response. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>store</code> | <code>boolean</code> | 可选；仅输入 | 未注明 | Input only. Whether to store the response and request for later retrieval. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>stream</code> | <code>boolean</code> | 可选；仅输入 | 未注明 | Input only. Whether the interaction will be streamed. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>system_instruction</code> | <code>string</code> | 可选 | 未注明 | System instruction for the interaction. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>tools</code> | Array&lt;[Tool](#schema-tool)&gt; | 可选 | 未注明 | A list of tool declarations the model may call during interaction. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>updated</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Required. Output only. The time at which the response was last updated in ISO 8601 format (YYYY-MM-DDThh:mm:ssZ). | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>usage</code> | [Usage](#schema-usage) | 可选；只读；官方描述：仅输出 | 未注明 | Output only. Statistics on the interaction request's token usage. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>webhook_config</code> | [WebhookConfig](#schema-webhookconfig) | 可选 | 未注明 | Optional. Webhook configuration for receiving notifications when the interaction completes. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 枚举含义（<code>$.properties.status</code>）：
 
@@ -2284,9 +2284,9 @@ Signals that the Interaction completed. Sent when the Interaction receives Compl
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>event_id</code> | <code>string</code> | 可选 | 未注明 | The event_id token to be used to resume the interaction stream, from this event. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>event_type</code> | <code>"interaction.completed"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>interaction</code> | [InteractionSseEventInteraction](#schema-interactionsseeventinteraction) | 必填 | 未注明 | Required. Partial completed interaction resource emitted at the end of the stream. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>event_id</code> | <code>string</code> | 可选 | 未注明 | The event_id token to be used to resume the interaction stream, from this event. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>event_type</code> | <code>"interaction.completed"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>interaction</code> | [InteractionSseEventInteraction](#schema-interactionsseeventinteraction) | 必填 | 未注明 | Required. Partial completed interaction resource emitted at the end of the stream. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## InteractionCreatedEvent {#schema-interactioncreatedevent}
 
@@ -2300,9 +2300,9 @@ Server response confirming that a new interaction was created.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>event_id</code> | <code>string</code> | 可选 | 未注明 | The event_id token to be used to resume the interaction stream, from this event. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>event_type</code> | <code>"interaction.created"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>interaction</code> | [InteractionSseEventInteraction](#schema-interactionsseeventinteraction) | 必填 | 未注明 | Required. Partial interaction resource emitted when the stream is created. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>event_id</code> | <code>string</code> | 可选 | 未注明 | The event_id token to be used to resume the interaction stream, from this event. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>event_type</code> | <code>"interaction.created"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>interaction</code> | [InteractionSseEventInteraction](#schema-interactionsseeventinteraction) | 必填 | 未注明 | Required. Partial interaction resource emitted when the stream is created. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## InteractionSseEventInteraction {#schema-interactionsseeventinteraction}
 
@@ -2316,17 +2316,17 @@ Partial interaction resource emitted by interaction lifecycle SSE events. Stream
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>agent</code> | <code>string</code> | 可选 | 未注明 | The agent to interact with. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>continuation_token</code> | <code>string (byte)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. Opaque token to resume a long decode when status is incomplete. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>created</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time at which the response was created in ISO 8601 format. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>id</code> | <code>string</code> | 必填；只读；官方描述：仅输出 | 未注明 | Required. Output only. A unique identifier for the interaction completion. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>model</code> | <code>string</code> | 可选 | 未注明 | The model that will complete your prompt. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>object</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The resource type. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>service_tier</code> | [ServiceTier](#schema-servicetier) | 可选 | 未注明 | The service tier for the interaction. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>status</code> | <code>"in_progress"</code> / <code>"requires_action"</code> / <code>"completed"</code> / <code>"failed"</code> / <code>"cancelled"</code> / <code>"incomplete"</code> | 必填；只读；官方描述：仅输出 | 未注明 | Required. Output only. The status of the interaction. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>steps</code> | Array&lt;[Step](#schema-step)&gt; | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The steps that make up the interaction, if included in this event. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>updated</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time at which the response was last updated in ISO 8601 format. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>usage</code> | [Usage](#schema-usage) | 可选；只读；官方描述：仅输出 | 未注明 | Output only. Statistics on the interaction request's token usage. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>agent</code> | <code>string</code> | 可选 | 未注明 | The agent to interact with. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>continuation_token</code> | <code>string (byte)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. Opaque token to resume a long decode when status is incomplete. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>created</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time at which the response was created in ISO 8601 format. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>id</code> | <code>string</code> | 必填；只读；官方描述：仅输出 | 未注明 | Required. Output only. A unique identifier for the interaction completion. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>model</code> | <code>string</code> | 可选 | 未注明 | The model that will complete your prompt. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>object</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The resource type. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>service_tier</code> | [ServiceTier](#schema-servicetier) | 可选 | 未注明 | The service tier for the interaction. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>status</code> | <code>"in_progress"</code> / <code>"requires_action"</code> / <code>"completed"</code> / <code>"failed"</code> / <code>"cancelled"</code> / <code>"incomplete"</code> | 必填；只读；官方描述：仅输出 | 未注明 | Required. Output only. The status of the interaction. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>steps</code> | Array&lt;[Step](#schema-step)&gt; | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The steps that make up the interaction, if included in this event. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>updated</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time at which the response was last updated in ISO 8601 format. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>usage</code> | [Usage](#schema-usage) | 可选；只读；官方描述：仅输出 | 未注明 | Output only. Statistics on the interaction request's token usage. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 枚举含义（<code>$.properties.status</code>）：
 
@@ -2347,7 +2347,7 @@ Partial interaction resource emitted by interaction lifecycle SSE events. Stream
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>data</code> | [InteractionSseStreamEvent](#schema-interactionssestreamevent) | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>data</code> | [InteractionSseStreamEvent](#schema-interactionssestreamevent) | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## InteractionSseStreamEvent {#schema-interactionssestreamevent}
 
@@ -2365,10 +2365,10 @@ Partial interaction resource emitted by interaction lifecycle SSE events. Stream
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>event_id</code> | <code>string</code> | 可选 | 未注明 | The event_id token to be used to resume the interaction stream, from this event. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>event_type</code> | <code>"interaction.status_update"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>interaction_id</code> | <code>string</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>status</code> | <code>"in_progress"</code> / <code>"requires_action"</code> / <code>"completed"</code> / <code>"failed"</code> / <code>"cancelled"</code> / <code>"incomplete"</code> / <code>"budget_exceeded"</code> / <code>"queued"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>event_id</code> | <code>string</code> | 可选 | 未注明 | The event_id token to be used to resume the interaction stream, from this event. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>event_type</code> | <code>"interaction.status_update"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>interaction_id</code> | <code>string</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>status</code> | <code>"in_progress"</code> / <code>"requires_action"</code> / <code>"completed"</code> / <code>"failed"</code> / <code>"cancelled"</code> / <code>"incomplete"</code> / <code>"budget_exceeded"</code> / <code>"queued"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 枚举含义（<code>$.properties.status</code>）：
 
@@ -2397,8 +2397,8 @@ The input for the interaction.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>agents</code> | Array&lt;[Agent](#schema-agent)&gt; | 可选 | 未注明 | The list of agents. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>next_page_token</code> | <code>string</code> | 可选 | 未注明 | A token to retrieve the next page of results. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>agents</code> | Array&lt;[Agent](#schema-agent)&gt; | 可选 | 未注明 | The list of agents. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>next_page_token</code> | <code>string</code> | 可选 | 未注明 | A token to retrieve the next page of results. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## ListCredentialsResponse {#schema-listcredentialsresponse}
 
@@ -2408,8 +2408,8 @@ The input for the interaction.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>credentials</code> | Array&lt;[Credential](#schema-credential)&gt; | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>next_page_token</code> | <code>string</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>credentials</code> | Array&lt;[Credential](#schema-credential)&gt; | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>next_page_token</code> | <code>string</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## ListEnvironmentsResponse {#schema-listenvironmentsresponse}
 
@@ -2421,8 +2421,8 @@ Response for `ListEnvironments`.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>environments</code> | Array&lt;[Environment](#schema-environment)&gt; | 可选 | 未注明 | Environments belonging to the provided project. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>next_page_token</code> | <code>string</code> | 可选 | 未注明 | Pagination token. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>environments</code> | Array&lt;[Environment](#schema-environment)&gt; | 可选 | 未注明 | Environments belonging to the provided project. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>next_page_token</code> | <code>string</code> | 可选 | 未注明 | Pagination token. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## ListTriggerExecutionsResponse {#schema-listtriggerexecutionsresponse}
 
@@ -2434,8 +2434,8 @@ Response message for TriggerService.ListTriggerExecutions.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>next_page_token</code> | <code>string</code> | 可选 | 未注明 | A page token, received from a previous `ListTriggerExecutions` call. Provide this to retrieve the subsequent page. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>trigger_executions</code> | Array&lt;[TriggerExecution](#schema-triggerexecution)&gt; | 可选 | 未注明 | The list of trigger executions. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>next_page_token</code> | <code>string</code> | 可选 | 未注明 | A page token, received from a previous `ListTriggerExecutions` call. Provide this to retrieve the subsequent page. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>trigger_executions</code> | Array&lt;[TriggerExecution](#schema-triggerexecution)&gt; | 可选 | 未注明 | The list of trigger executions. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## ListTriggersResponse {#schema-listtriggersresponse}
 
@@ -2447,8 +2447,8 @@ Response message for TriggerService.ListTriggers.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>next_page_token</code> | <code>string</code> | 可选 | 未注明 | A page token, received from a previous `ListTriggers` call. Provide this to retrieve the subsequent page. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>triggers</code> | Array&lt;[Trigger](#schema-trigger)&gt; | 可选 | 未注明 | The list of triggers. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>next_page_token</code> | <code>string</code> | 可选 | 未注明 | A page token, received from a previous `ListTriggers` call. Provide this to retrieve the subsequent page. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>triggers</code> | Array&lt;[Trigger](#schema-trigger)&gt; | 可选 | 未注明 | The list of triggers. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## ListVoicesResponse {#schema-listvoicesresponse}
 
@@ -2460,8 +2460,8 @@ Response message for `VoicesService.ListVoices`.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>next_page_token</code> | <code>string</code> | 可选 | 未注明 | A token that can be sent as `page_token` to retrieve the next page. If empty, there are no subsequent pages. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>voices</code> | Array&lt;[Voice](#schema-voice)&gt; | 可选 | 未注明 | The voices from the specified collection. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>next_page_token</code> | <code>string</code> | 可选 | 未注明 | A token that can be sent as `page_token` to retrieve the next page. If empty, there are no subsequent pages. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>voices</code> | Array&lt;[Voice](#schema-voice)&gt; | 可选 | 未注明 | The voices from the specified collection. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## ListWebhooksResponse {#schema-listwebhooksresponse}
 
@@ -2473,8 +2473,8 @@ Response message for WebhookService.ListWebhooks.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>next_page_token</code> | <code>string</code> | 可选 | 未注明 | A token, which can be sent as `page_token` to retrieve the next page. If this field is omitted, there are no subsequent pages. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>webhooks</code> | Array&lt;[Webhook](#schema-webhook)&gt; | 可选 | 未注明 | The webhooks. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>next_page_token</code> | <code>string</code> | 可选 | 未注明 | A token, which can be sent as `page_token` to retrieve the next page. If this field is omitted, there are no subsequent pages. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>webhooks</code> | Array&lt;[Webhook](#schema-webhook)&gt; | 可选 | 未注明 | The webhooks. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## McpServer {#schema-mcpserver}
 
@@ -2504,10 +2504,10 @@ A MCPServer is a server that can be called by the model to perform actions.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>arguments</code> | Map&lt;string, <code>any</code>&gt; | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>name</code> | <code>string</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>server_name</code> | <code>string</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"mcp_server_tool_call"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>arguments</code> | Map&lt;string, <code>any</code>&gt; | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>name</code> | <code>string</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>server_name</code> | <code>string</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"mcp_server_tool_call"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## McpServerToolCallStep {#schema-mcpservertoolcallstep}
 
@@ -2537,10 +2537,10 @@ MCPServer tool call step.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>name</code> | <code>string</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>result</code> | Array&lt;[FunctionResultSubContent](#schema-functionresultsubcontent)&gt; / <code>object</code> / <code>string</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>server_name</code> | <code>string</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"mcp_server_tool_result"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>name</code> | <code>string</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>result</code> | Array&lt;[FunctionResultSubContent](#schema-functionresultsubcontent)&gt; / <code>object</code> / <code>string</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>server_name</code> | <code>string</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"mcp_server_tool_result"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## McpServerToolResultStep {#schema-mcpservertoolresultstep}
 
@@ -2772,10 +2772,10 @@ A place citation annotation.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>name</code> | <code>string</code> | 可选 | 未注明 | Title of the place. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>place_id</code> | <code>string</code> | 可选 | 未注明 | The ID of the place, in `places/&#123;place_id&#125;` format. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>review_snippets</code> | Array&lt;[ReviewSnippet](#schema-reviewsnippet)&gt; | 可选 | 未注明 | Snippets of reviews that are used to generate answers about the features of a given place in Google Maps. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>url</code> | <code>string</code> | 可选 | 未注明 | URI reference of the place. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>name</code> | <code>string</code> | 可选 | 未注明 | Title of the place. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>place_id</code> | <code>string</code> | 可选 | 未注明 | The ID of the place, in `places/&#123;place_id&#125;` format. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>review_snippets</code> | Array&lt;[ReviewSnippet](#schema-reviewsnippet)&gt; | 可选 | 未注明 | Snippets of reviews that are used to generate answers about the features of a given place in Google Maps. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>url</code> | <code>string</code> | 可选 | 未注明 | URI reference of the place. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## ProcessingCallDelta {#schema-processingcalldelta}
 
@@ -2789,8 +2789,8 @@ Streaming delta for a server-initiated media processing step.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"processing_call"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"processing_call"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## ProcessingCallStep {#schema-processingcallstep}
 
@@ -2820,8 +2820,8 @@ Streaming delta for the result of a server-initiated media processing step.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"processing_result"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"processing_result"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## ProcessingResultStep {#schema-processingresultstep}
 
@@ -2997,10 +2997,10 @@ Used by Vertex Retrieval tools such as Parallel AI, Exa AI, Vertex AI Search, et
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>arguments</code> | [RetrievalStepArguments](#schema-retrievalsteparguments) | 必填 | 未注明 | Required. The arguments to pass to the Retrieval tool. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>retrieval_type</code> | <code>"vertex_ai_search"</code> / <code>"rag_store"</code> / <code>"exa_ai_search"</code> / <code>"parallel_ai_search"</code> | 可选 | 未注明 | The type of retrieval tools. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"retrieval_call"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>arguments</code> | [RetrievalStepArguments](#schema-retrievalsteparguments) | 必填 | 未注明 | Required. The arguments to pass to the Retrieval tool. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>retrieval_type</code> | <code>"vertex_ai_search"</code> / <code>"rag_store"</code> / <code>"exa_ai_search"</code> / <code>"parallel_ai_search"</code> | 可选 | 未注明 | The type of retrieval tools. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"retrieval_call"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 枚举含义（<code>$.properties.retrieval_type</code>）：
 
@@ -3046,9 +3046,9 @@ Used by Vertex Retrieval tools such as Parallel AI, Exa AI, Vertex AI Search, et
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>is_error</code> | <code>boolean</code> | 可选 | 未注明 | Whether the retrieval resulted in an error. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"retrieval_result"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>is_error</code> | <code>boolean</code> | 可选 | 未注明 | Whether the retrieval resulted in an error. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"retrieval_result"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## RetrievalResultStep {#schema-retrievalresultstep}
 
@@ -3120,7 +3120,7 @@ Response message for WebhookService.RotateSigningSecret.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>secret</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The newly generated signing secret. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>secret</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The newly generated signing secret. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## RunTriggerRequest {#schema-runtriggerrequest}
 
@@ -3134,7 +3134,7 @@ Request message for TriggerService.RunTrigger.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>id</code> | <code>string</code> | 必填 | 未注明 | Required. The ID of the trigger to run immediately. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>id</code> | <code>string</code> | 必填 | 未注明 | Required. The ID of the trigger to run immediately. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## SafetySetting {#schema-safetysetting}
 
@@ -3331,11 +3331,11 @@ A step in the interaction.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>delta</code> | [StepDeltaData](#schema-stepdeltadata) | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>event_id</code> | <code>string</code> | 可选 | 未注明 | The event_id token to be used to resume the interaction stream, from this event. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>event_type</code> | <code>"step.delta"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>index</code> | <code>integer (int32)</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>metadata</code> | [StepDeltaMetadata](#schema-stepdeltametadata) | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>delta</code> | [StepDeltaData](#schema-stepdeltadata) | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>event_id</code> | <code>string</code> | 可选 | 未注明 | The event_id token to be used to resume the interaction stream, from this event. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>event_type</code> | <code>"step.delta"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>index</code> | <code>integer (int32)</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>metadata</code> | [StepDeltaMetadata](#schema-stepdeltametadata) | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## StepDeltaData {#schema-stepdeltadata}
 
@@ -3353,7 +3353,7 @@ Optional metadata accompanying ANY streamed event.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>total_usage</code> | [Usage](#schema-usage) | 可选 | 未注明 | Statistics on the interaction request's token usage. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>total_usage</code> | [Usage](#schema-usage) | 可选 | 未注明 | Statistics on the interaction request's token usage. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## StepStart {#schema-stepstart}
 
@@ -3365,10 +3365,10 @@ Optional metadata accompanying ANY streamed event.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>event_id</code> | <code>string</code> | 可选 | 未注明 | The event_id token to be used to resume the interaction stream, from this event. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>event_type</code> | <code>"step.start"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>index</code> | <code>integer (int32)</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>step</code> | [Step](#schema-step) | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>event_id</code> | <code>string</code> | 可选 | 未注明 | The event_id token to be used to resume the interaction stream, from this event. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>event_type</code> | <code>"step.start"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>index</code> | <code>integer (int32)</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>step</code> | [Step](#schema-step) | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## StepStop {#schema-stepstop}
 
@@ -3380,11 +3380,11 @@ Optional metadata accompanying ANY streamed event.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>event_id</code> | <code>string</code> | 可选 | 未注明 | The event_id token to be used to resume the interaction stream, from this event. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>event_type</code> | <code>"step.stop"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>index</code> | <code>integer (int32)</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>step_usage</code> | [Usage](#schema-usage) | 可选 | 未注明 | Model usage stats for this specific step. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>usage</code> | [Usage](#schema-usage) | 可选 | 未注明 | Cumulative model usage stats from the start of the session. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>event_id</code> | <code>string</code> | 可选 | 未注明 | The event_id token to be used to resume the interaction stream, from this event. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>event_type</code> | <code>"step.stop"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>index</code> | <code>integer (int32)</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>step_usage</code> | [Usage](#schema-usage) | 可选 | 未注明 | Model usage stats for this specific step. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>usage</code> | [Usage](#schema-usage) | 可选 | 未注明 | Cumulative model usage stats from the start of the session. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## TextAnnotationDelta {#schema-textannotationdelta}
 
@@ -3396,8 +3396,8 @@ Optional metadata accompanying ANY streamed event.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>annotations</code> | Array&lt;[Annotation](#schema-annotation)&gt; | 可选 | 未注明 | Citation information for model-generated content. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"text_annotation_delta"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>annotations</code> | Array&lt;[Annotation](#schema-annotation)&gt; | 可选 | 未注明 | Citation information for model-generated content. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"text_annotation_delta"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## TextContent {#schema-textcontent}
 
@@ -3425,8 +3425,8 @@ A text content block.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>text</code> | <code>string</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"text"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>text</code> | <code>string</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"text"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## TextResponseFormat {#schema-textresponseformat}
 
@@ -3489,8 +3489,8 @@ Configuration for text output format.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | Signature to match the backend source to be part of the generation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"thought_signature"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | Signature to match the backend source to be part of the generation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"thought_signature"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## ThoughtStep {#schema-thoughtstep}
 
@@ -3518,8 +3518,8 @@ A thought step.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>content</code> | [Content](#schema-content) | 可选 | 未注明 | A new summary item to be added to the thought. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"thought_summary"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>content</code> | [Content](#schema-content) | 可选 | 未注明 | A new summary item to be added to the thought. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"thought_summary"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## Tool {#schema-tool}
 
@@ -3584,23 +3584,23 @@ A trigger configuration that is scheduled to run an agent.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>consecutive_failure_count</code> | <code>integer (int32)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The number of consecutive failures that have occurred since the last successful execution. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>create_time</code> | <code>string (date-time)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time when the trigger was created. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>display_name</code> | <code>string</code> | 可选 | 未注明 | Optional. The display name of the trigger. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>environment_id</code> | <code>string</code> | 可选 | 未注明 | Optional. The environment ID for the trigger execution. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>execution_timeout_seconds</code> | <code>integer (int32)</code> | 可选 | 未注明 | Optional. The execution timeout for the triggered interaction. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>id</code> | <code>string</code> | 必填；只读；官方描述：仅输出 | 未注明 | Required. Output only. Identifier. The ID of the trigger. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>interaction</code> | [AgentInteraction](#schema-agentinteraction) | 必填 | 未注明 | Required. The interaction request template to be executed. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>last_pause_time</code> | <code>string (date-time)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time when the trigger was last paused. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>last_resume_time</code> | <code>string (date-time)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time when the trigger was last resumed. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>last_run_time</code> | <code>string (date-time)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time when the trigger was last run. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>max_consecutive_failures</code> | <code>integer (int32)</code> | 可选 | 未注明 | Optional. The maximum number of consecutive failures allowed before the trigger is automatically paused (status becomes ERROR). | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>next_run_time</code> | <code>string (date-time)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time when the trigger is scheduled to run next. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>previous_interaction_id</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The ID of the last interaction created by this trigger. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>schedule</code> | <code>string</code> | 必填 | 未注明 | Required. The cron schedule on which the trigger should run. Standard cron format. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>status</code> | <code>"active"</code> / <code>"paused"</code> / <code>"error"</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The current status of the trigger. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>time_zone</code> | <code>string</code> | 必填 | 未注明 | Required. Time zone in which the schedule should be interpreted. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>update_time</code> | <code>string (date-time)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time when the trigger was last updated. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>consecutive_failure_count</code> | <code>integer (int32)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The number of consecutive failures that have occurred since the last successful execution. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>create_time</code> | <code>string (date-time)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time when the trigger was created. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>display_name</code> | <code>string</code> | 可选 | 未注明 | Optional. The display name of the trigger. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>environment_id</code> | <code>string</code> | 可选 | 未注明 | Optional. The environment ID for the trigger execution. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>execution_timeout_seconds</code> | <code>integer (int32)</code> | 可选 | 未注明 | Optional. The execution timeout for the triggered interaction. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>id</code> | <code>string</code> | 必填；只读；官方描述：仅输出 | 未注明 | Required. Output only. Identifier. The ID of the trigger. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>interaction</code> | [AgentInteraction](#schema-agentinteraction) | 必填 | 未注明 | Required. The interaction request template to be executed. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>last_pause_time</code> | <code>string (date-time)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time when the trigger was last paused. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>last_resume_time</code> | <code>string (date-time)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time when the trigger was last resumed. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>last_run_time</code> | <code>string (date-time)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time when the trigger was last run. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>max_consecutive_failures</code> | <code>integer (int32)</code> | 可选 | 未注明 | Optional. The maximum number of consecutive failures allowed before the trigger is automatically paused (status becomes ERROR). | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>next_run_time</code> | <code>string (date-time)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time when the trigger is scheduled to run next. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>previous_interaction_id</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The ID of the last interaction created by this trigger. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>schedule</code> | <code>string</code> | 必填 | 未注明 | Required. The cron schedule on which the trigger should run. Standard cron format. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>status</code> | <code>"active"</code> / <code>"paused"</code> / <code>"error"</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The current status of the trigger. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>time_zone</code> | <code>string</code> | 必填 | 未注明 | Required. Time zone in which the schedule should be interpreted. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>update_time</code> | <code>string (date-time)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time when the trigger was last updated. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 枚举含义（<code>$.properties.status</code>）：
 
@@ -3640,15 +3640,15 @@ An execution instance of a trigger.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>end_time</code> | <code>string (date-time)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time when the execution finished. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>environment_id</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The environment ID used for the execution. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>error</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The error message if the execution failed. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>id</code> | <code>string</code> | 必填；只读；官方描述：仅输出 | 未注明 | Required. Output only. Identifier. The ID of the trigger execution. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>interaction_id</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The ID of the interaction created by this execution, if any. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>scheduled_time</code> | <code>string (date-time)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time when the execution was scheduled to run. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>start_time</code> | <code>string (date-time)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time when the execution started. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>status</code> | <code>"in_progress"</code> / <code>"completed"</code> / <code>"failed"</code> / <code>"skipped"</code> / <code>"timed_out"</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The status of the execution. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>trigger_id</code> | <code>string</code> | 必填；只读；官方描述：仅输出 | 未注明 | Required. Output only. Identifier. The ID of the trigger that created this execution. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>end_time</code> | <code>string (date-time)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time when the execution finished. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>environment_id</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The environment ID used for the execution. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>error</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The error message if the execution failed. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>id</code> | <code>string</code> | 必填；只读；官方描述：仅输出 | 未注明 | Required. Output only. Identifier. The ID of the trigger execution. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>interaction_id</code> | <code>string</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The ID of the interaction created by this execution, if any. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>scheduled_time</code> | <code>string (date-time)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time when the execution was scheduled to run. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>start_time</code> | <code>string (date-time)</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The time when the execution started. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>status</code> | <code>"in_progress"</code> / <code>"completed"</code> / <code>"failed"</code> / <code>"skipped"</code> / <code>"timed_out"</code> | 可选；只读；官方描述：仅输出 | 未注明 | Output only. The status of the execution. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>trigger_id</code> | <code>string</code> | 必填；只读；官方描述：仅输出 | 未注明 | Required. Output only. Identifier. The ID of the trigger that created this execution. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 枚举含义（<code>$.properties.status</code>）：
 
@@ -3689,9 +3689,9 @@ Request message for TriggerService.UpdateTrigger.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>id</code> | <code>string</code> | 必填 | 未注明 | Required. The ID of the trigger to update. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>trigger</code> | [TriggerUpdate](#schema-triggerupdate) | 必填 | 未注明 | Required. The trigger to update. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>update_mask</code> | <code>string (google-fieldmask)</code> | 可选 | <code>pattern="^(\\s*[^,\\s.]+(\\s*[,.]\\s*[^,\\s.]+)*)?$"</code> | Optional. The update mask applies to the resource. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>id</code> | <code>string</code> | 必填 | 未注明 | Required. The ID of the trigger to update. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>trigger</code> | [TriggerUpdate](#schema-triggerupdate) | 必填 | 未注明 | Required. The trigger to update. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>update_mask</code> | <code>string (google-fieldmask)</code> | 可选 | <code>pattern="^(\\s*[^,\\s.]+(\\s*[,.]\\s*[^,\\s.]+)*)?$"</code> | Optional. The update mask applies to the resource. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## UpdateWebhookRequest {#schema-updatewebhookrequest}
 
@@ -3705,9 +3705,9 @@ Request message for WebhookService.UpdateWebhook.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>id</code> | <code>string</code> | 必填 | 未注明 | Required. The ID of the webhook to update. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>update_mask</code> | <code>string (google-fieldmask)</code> | 可选 | <code>pattern="^(\\s*[^,\\s.]+(\\s*[,.]\\s*[^,\\s.]+)*)?$"</code> | Optional. The list of fields to update. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>webhook</code> | [WebhookUpdate](#schema-webhookupdate) | 必填 | 未注明 | Required. The webhook to update. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>id</code> | <code>string</code> | 必填 | 未注明 | Required. The ID of the webhook to update. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>update_mask</code> | <code>string (google-fieldmask)</code> | 可选 | <code>pattern="^(\\s*[^,\\s.]+(\\s*[,.]\\s*[^,\\s.]+)*)?$"</code> | Optional. The list of fields to update. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>webhook</code> | [WebhookUpdate](#schema-webhookupdate) | 必填 | 未注明 | Required. The webhook to update. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## UploadEnvironmentFileRequest {#schema-uploadenvironmentfilerequest}
 
@@ -3719,8 +3719,8 @@ Request for `UploadEnvironmentFile`.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>extract</code> | <code>boolean</code> | 可选 | 未注明 | Optional. If true, treats the uploaded file as a tar/tar.gz archive and unpacks it into `path`. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>overwrite</code> | <code>boolean</code> | 可选 | 未注明 | Optional. Whether to overwrite the destination file if it already exists. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>extract</code> | <code>boolean</code> | 可选 | 未注明 | Optional. If true, treats the uploaded file as a tar/tar.gz archive and unpacks it into `path`. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>overwrite</code> | <code>boolean</code> | 可选 | 未注明 | Optional. Whether to overwrite the destination file if it already exists. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## UploadEnvironmentFileResponse {#schema-uploadenvironmentfileresponse}
 
@@ -3732,7 +3732,7 @@ Response for `UploadEnvironmentFile`.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>files</code> | Array&lt;[EnvironmentFile](#schema-environmentfile)&gt; | 可选 | 未注明 | List of files created or extracted in the environment. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>files</code> | Array&lt;[EnvironmentFile](#schema-environmentfile)&gt; | 可选 | 未注明 | List of files created or extracted in the environment. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## UrlCitation {#schema-urlcitation}
 
@@ -3788,9 +3788,9 @@ The arguments to pass to the URL context.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>arguments</code> | [UrlContextCallArguments](#schema-urlcontextcallarguments) | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"url_context_call"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>arguments</code> | [UrlContextCallArguments](#schema-urlcontextcallarguments) | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"url_context_call"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## UrlContextCallStep {#schema-urlcontextcallstep}
 
@@ -3819,7 +3819,7 @@ The arguments to pass to the URL context.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>urls</code> | Array&lt;<code>string</code>&gt; | 可选 | 未注明 | The URLs to fetch. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>urls</code> | Array&lt;<code>string</code>&gt; | 可选 | 未注明 | The URLs to fetch. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## UrlContextResult {#schema-urlcontextresult}
 
@@ -3851,10 +3851,10 @@ The result of the URL context.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>is_error</code> | <code>boolean</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>result</code> | Array&lt;[UrlContextResult](#schema-urlcontextresult)&gt; | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"url_context_result"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>is_error</code> | <code>boolean</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>result</code> | Array&lt;[UrlContextResult](#schema-urlcontextresult)&gt; | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>signature</code> | <code>string (byte)</code> | 可选 | 未注明 | A signature hash for backend validation. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"url_context_result"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 ## UrlContextResultItem {#schema-urlcontextresultitem}
 
@@ -3866,8 +3866,8 @@ The result of the URL context.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>status</code> | <code>"success"</code> / <code>"error"</code> / <code>"paywall"</code> / <code>"unsafe"</code> | 可选 | 未注明 | The status of the URL retrieval. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>url</code> | <code>string</code> | 可选 | 未注明 | The URL that was fetched. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>status</code> | <code>"success"</code> / <code>"error"</code> / <code>"paywall"</code> / <code>"unsafe"</code> | 可选 | 未注明 | The status of the URL retrieval. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>url</code> | <code>string</code> | 可选 | 未注明 | The URL that was fetched. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 枚举含义（<code>$.properties.status</code>）：
 
@@ -4027,11 +4027,11 @@ A video content block.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>data</code> | <code>string (byte)</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>mime_type</code> | <code>"video/mp4"</code> / <code>"video/mpeg"</code> / <code>"video/mpg"</code> / <code>"video/mov"</code> / <code>"video/avi"</code> / <code>"video/x-flv"</code> / <code>"video/webm"</code> / <code>"video/wmv"</code> / <code>"video/3gpp"</code> / <code>"video/jpeg2000"</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>resolution</code> | [MediaResolution](#schema-mediaresolution) | 可选 | 未注明 | The resolution of the media. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>type</code> | <code>"video"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
-| <code>uri</code> | <code>string</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务 |
+| <code>data</code> | <code>string (byte)</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>mime_type</code> | <code>"video/mp4"</code> / <code>"video/mpeg"</code> / <code>"video/mpg"</code> / <code>"video/mov"</code> / <code>"video/avi"</code> / <code>"video/x-flv"</code> / <code>"video/webm"</code> / <code>"video/wmv"</code> / <code>"video/3gpp"</code> / <code>"video/jpeg2000"</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>resolution</code> | [MediaResolution](#schema-mediaresolution) | 可选 | 未注明 | The resolution of the media. | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>type</code> | <code>"video"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
+| <code>uri</code> | <code>string</code> | 可选 | 未注明 |  | 完整转发，由 Google 校验 | 未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务 |
 
 枚举含义（<code>$.properties.mime_type</code>）：
 
@@ -4058,11 +4058,11 @@ Configuration for video output format.
 
 | 字段 | 类型 / 允许值 | 必填 / 只读 / 废弃 | 默认值 / 约束 | 官方说明 | 官方后端 | 网页登录态 / OpenAI 聊天 |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>aspect_ratio</code> | <code>"16:9"</code> / <code>"9:16"</code> | 可选 | 未注明 | The aspect ratio for the video output. | 完整转发，由 Google 校验 | 相似能力：Veo aspect_ratio / resolution / seconds；没有此对象映射 |
+| <code>aspect_ratio</code> | <code>"16:9"</code> / <code>"9:16"</code> | 可选 | 未注明 | The aspect ratio for the video output. | 完整转发，由 Google 校验 | 相似能力：视频长任务的 aspect_ratio / resolution / seconds；没有此对象映射 |
 | <code>delivery</code> | <code>"inline"</code> / <code>"uri"</code> | 可选 | 未注明 | The delivery mode for the video output. | 完整转发，由 Google 校验 | 未开放：聊天 HTTP 不接收此官方结构；见差距说明 |
-| <code>duration</code> | <code>string (google-duration)</code> | 可选 | 未注明 | The duration for the video output. | 完整转发，由 Google 校验 | 相似能力：Veo aspect_ratio / resolution / seconds；没有此对象映射 |
+| <code>duration</code> | <code>string (google-duration)</code> | 可选 | 未注明 | The duration for the video output. | 完整转发，由 Google 校验 | 相似能力：视频长任务的 aspect_ratio / resolution / seconds；没有此对象映射 |
 | <code>gcs_uri</code> | <code>string</code> | 可选 | 未注明 | The Cloud Storage URI to store the video output. Required for Vertex if delivery mode is URI. | 完整转发，由 Google 校验 | 未开放：聊天 HTTP 不接收此官方结构；见差距说明 |
-| <code>resolution</code> | <code>"360p"</code> / <code>"720p"</code> / <code>"1080p"</code> / <code>"4k"</code> | 可选 | 未注明 | The video output resolution. Defaults to 720p. | 完整转发，由 Google 校验 | 相似能力：Veo aspect_ratio / resolution / seconds；没有此对象映射 |
+| <code>resolution</code> | <code>"360p"</code> / <code>"720p"</code> / <code>"1080p"</code> / <code>"4k"</code> | 可选 | 未注明 | The video output resolution. Defaults to 720p. | 完整转发，由 Google 校验 | 相似能力：视频长任务的 aspect_ratio / resolution / seconds；没有此对象映射 |
 | <code>type</code> | <code>"video"</code> | 必填 | 未注明 |  | 完整转发，由 Google 校验 | 未开放：聊天 HTTP 不接收此官方结构；见差距说明 |
 
 枚举含义（<code>$.properties.aspect_ratio</code>）：

@@ -110,10 +110,10 @@ function status(name, field) {
   if (name === 'GenerationConfig' && ['temperature', 'top_p'].includes(field)) return '旧字段：同名聊天参数传入私有协议；新官方字段已废弃'
   if (name === 'TextContent' && field === 'text') return '部分：messages.content 文本 / 输出 content 文本'
   if (name === 'VideoResponseFormat' && ['aspect_ratio', 'resolution', 'duration'].includes(field)) {
-    return '相似能力：Veo aspect_ratio / resolution / seconds；没有此对象映射'
+    return '相似能力：视频长任务的 aspect_ratio / resolution / seconds；没有此对象映射'
   }
   if (input.has(name)) return '未开放：聊天 HTTP 不接收此官方结构；见差距说明'
-  return '未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或 Veo 任务'
+  return '未返回此结构：网关只返回聊天文本/媒体链接、兼容 usage 或视频任务'
 }
 const lines = [
   '# Gemini 官方字段完整对照', '',
