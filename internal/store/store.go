@@ -296,6 +296,9 @@ func (s *Store) migrate() error {
 		{"usage_records", "error_kind", "TEXT NOT NULL DEFAULT ''"},
 		{"usage_records", "attempts", "TEXT NOT NULL DEFAULT ''"},
 		{"model_catalog", "free", "INTEGER NOT NULL DEFAULT 0"},
+		// 管理员显式声明的模型用途。空串 = 未声明，按能力标记与关键词推断；
+		// 非空时以这里的值为准，第三方供应商的模型名猜不出用途时靠它纠正。
+		{"model_settings", "kind", "TEXT NOT NULL DEFAULT ''"},
 	} {
 		if err := s.ensureColumn(column.table, column.name, column.ddl); err != nil {
 			return fmt.Errorf("迁移失败: %w", err)

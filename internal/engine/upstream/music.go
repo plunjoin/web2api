@@ -10,12 +10,17 @@ import (
 	"net/http"
 	"strings"
 
+	"web2api/internal/engine"
 	"web2api/internal/model"
 )
 
 // isMusicModel 判断模型是否为音乐生成模型（Lyria 等）。
-func isMusicModel(modelID string) bool {
-	return model.ClassifyKind(modelID, "", nil) == model.KindMusic
+//
+// 管理员显式声明的用途优先于按名字推断：第三方供应商的音乐模型名未必带
+// lyria/music 字样，猜不中就会退回 OpenAI 兼容的 chat 端点，
+// 拿不到 Gemini 原生协议才能返回的音频。
+func isMusicModel(ctx context.Context, modelID string) bool {
+	return engine.KindOf(ctx, modelID) == model.KindMusic
 }
 
 // isGeminiOpenAIBase 判断 base_url 是否指向 Gemini 的 OpenAI 兼容层或原生地址。

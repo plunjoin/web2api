@@ -25,6 +25,23 @@ routing:
     flow: []                       # 例：["veo-3.1-*", "gemini-3.1-flash-image-*"]
     custom: []                     # 例：["gpt-4o", "claude-*"]
 
+  # 显式声明模型用途：模型名 → 用途（chat | image | video | music | speech | embedding | other）
+  #
+  # 网关平时按模型名里的关键词猜用途（veo/video/omni → 视频，imagen/image → 图片）。
+  # 第三方供应商的模型名不一定带这些字样（sora、kling 之类），猜不中就会被当成
+  # 对话模型，视频请求打到 /v1/chat/completions 上，而不是走 /v1/videos。
+  # 这里显式声明后，声明优先于猜测。
+  #
+  # 模型名支持精确名与结尾通配："sora-2" 只匹配这一个，"sora*" 匹配所有 sora 前缀。
+  # 多个声明同时命中时取最长的那个。
+  # 管理台里改过的声明优先于这里的配置。
+  model_kinds: {}
+    # 例：
+    # model_kinds:
+    #   sora-2: "video"
+    #   kling-v2: "video"
+    #   "gpt-image-1": "image"
+
 # ------------------------------------------------------------
 # Gemini Web：gemini.google.com 网页版（Go 原生逆向，Cookie 会话）
 # 这里的 accounts 是首次启动的种子，会自动迁移进数据库；

@@ -221,6 +221,13 @@ type RoutingConfig struct {
 	// EngineModels 按引擎名指定强制路由的模型（如 codex: [gpt-*]），
 	// 优先级高于 engine_geminiweb/aistudio_models。
 	EngineModels map[string][]string `yaml:"engine_models"`
+	// ModelKinds 显式声明模型用途：模型名（支持前缀与 * 通配）→ 用途。
+	// 用途取值 chat | image | video | music | speech | embedding | other。
+	//
+	// 网关平时按模型名里的关键词猜用途（veo/video/omni → 视频）。第三方供应商
+	// 的模型名不一定带这些字样（sora、kling 之类），猜不中就会被当成对话模型，
+	// 视频请求打到 /v1/chat/completions 上。这里显式声明，声明优先于猜测。
+	ModelKinds map[string]string `yaml:"model_kinds"`
 }
 
 // UnmarshalYAML 兼容旧键 engine_a_models/engine_b_models，并把 default_engine
@@ -233,6 +240,7 @@ func (r *RoutingConfig) UnmarshalYAML(value *yaml.Node) error {
 		EngineAOld      []string            `yaml:"engine_a_models"`
 		EngineBOld      []string            `yaml:"engine_b_models"`
 		EngineModels    map[string][]string `yaml:"engine_models"`
+		ModelKinds      map[string]string   `yaml:"model_kinds"`
 	}
 	if err := value.Decode(&raw); err != nil {
 		return err
@@ -242,6 +250,7 @@ func (r *RoutingConfig) UnmarshalYAML(value *yaml.Node) error {
 		GeminiWebModels: raw.GeminiWebModels,
 		AIStudioModels:  raw.AIStudioModels,
 		EngineModels:    raw.EngineModels,
+		ModelKinds:      raw.ModelKinds,
 	}
 	if len(r.GeminiWebModels) == 0 {
 		r.GeminiWebModels = raw.EngineAOld

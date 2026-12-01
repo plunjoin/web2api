@@ -339,10 +339,10 @@ func (o *OpenAI) chatPayload(req model.ChatRequest, stream bool) map[string]any 
 
 // Chat 非流式对话。
 func (o *OpenAI) Chat(ctx context.Context, req model.ChatRequest) (*model.ChatResult, error) {
-	if isMusicModel(req.Model) && isGeminiOpenAIBase(o.baseURL) {
+	if isMusicModel(ctx, req.Model) && isGeminiOpenAIBase(o.baseURL) {
 		return o.chatMusic(ctx, req, nil)
 	}
-	if isImageModel(req.Model) && isGeminiOpenAIBase(o.baseURL) {
+	if isImageModel(ctx, req.Model) && isGeminiOpenAIBase(o.baseURL) {
 		return o.chatImage(ctx, req, nil)
 	}
 	return o.chatOpenAI(ctx, req)
@@ -357,7 +357,7 @@ func (o *OpenAI) chatOpenAI(ctx context.Context, req model.ChatRequest) (*model.
 		return nil, err
 	}
 	if status != http.StatusOK {
-		if isMusicModel(req.Model) {
+		if isMusicModel(ctx, req.Model) {
 			if res, mErr := o.chatMusic(ctx, req, nil); mErr == nil {
 				return res, nil
 			}
@@ -406,10 +406,10 @@ func (o *OpenAI) ChatStreamSink(ctx context.Context, req model.ChatRequest, sink
 	if sink == nil {
 		sink = model.TextSink(nil)
 	}
-	if isMusicModel(req.Model) && isGeminiOpenAIBase(o.baseURL) {
+	if isMusicModel(ctx, req.Model) && isGeminiOpenAIBase(o.baseURL) {
 		return o.chatMusic(ctx, req, sink)
 	}
-	if isImageModel(req.Model) && isGeminiOpenAIBase(o.baseURL) {
+	if isImageModel(ctx, req.Model) && isGeminiOpenAIBase(o.baseURL) {
 		return o.chatImage(ctx, req, sink)
 	}
 	return o.chatStreamOpenAI(ctx, req, sink)
@@ -439,7 +439,7 @@ func (o *OpenAI) chatStreamOpenAI(ctx context.Context, req model.ChatRequest, si
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		if isMusicModel(req.Model) {
+		if isMusicModel(ctx, req.Model) {
 			if res, mErr := o.chatMusic(ctx, req, sink); mErr == nil {
 				return res, nil
 			}

@@ -7,12 +7,17 @@ import (
 	"net/http"
 	"strings"
 
+	"web2api/internal/engine"
 	"web2api/internal/model"
 )
 
 // isImageModel 判断模型是否为图片生成模型（Gemini 图像模型、gpt-image 等）。
-func isImageModel(modelID string) bool {
-	return model.ClassifyKind(modelID, "", nil) == model.KindImage
+//
+// 管理员显式声明的用途优先于按名字推断：第三方供应商的图片模型名未必带
+// imagen/image/nano-banana 这类字样，猜不中就会退回 OpenAI 兼容的 chat 端点，
+// 拿不到 Gemini 原生协议才能返回的 inlineData 图片。
+func isImageModel(ctx context.Context, modelID string) bool {
+	return engine.KindOf(ctx, modelID) == model.KindImage
 }
 
 // chatImage 把图片模型的对话请求转成上游的图片生成协议，并把产出的图片

@@ -196,6 +196,7 @@ GET    /admin/api/multipliers                      模型倍率列表、默认�
 PUT    /admin/api/multipliers                      {model, multiplier}（model 为 * 时设置默认倍率）
 DELETE /admin/api/multipliers/{model}              删除单独倍率，回落到默认
 GET    /admin/api/models                           模型目录（含生效倍率）
+PATCH  /admin/api/models/{model}                   {enabled?: bool, kind?: chat|image|video|music|speech|embedding|other} 上下架与用途声明
 POST   /admin/api/models/batch                     批量上下架 {models, enabled}（去重，单次最多 500）
 GET    /admin/api/version                          版本、提交号、Go 版本
 GET    /admin/api/status                           引擎详细状态

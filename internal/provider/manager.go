@@ -47,6 +47,10 @@ type Manager struct {
 	aiStudioModels  []string
 	// 新引擎（codex/workbuddy 等）的模型路由配置。
 	engineModels map[string][]string
+	// modelKinds 配置里显式声明的模型用途（模型名 → 用途）。
+	// 与管理台声明同权重：第三方供应商的模型名未必带 veo/video/omni，
+	// 猜不中就会被当成对话模型。
+	modelKinds map[string]string
 
 	// 管理台保存的账号路由顺序（全局账号 ID 列表）与供应商优先级缓存。
 	routeMu       sync.RWMutex
@@ -68,6 +72,13 @@ type Manager struct {
 	snapMu       sync.RWMutex
 	snapOwner    map[string]string
 	snapLoadedAt time.Time
+
+	// 管理员显式声明的模型用途（canonical model → kind），带 TTL 缓存。
+	// 声明优先于按名字猜用途：第三方供应商的模型名未必带 veo/video/omni，
+	// 猜不中就会把视频模型当成对话模型，打到 /v1/chat/completions。
+	kindMu       sync.RWMutex
+	declaredKind map[string]string
+	kindLoadedAt time.Time
 }
 
 // accountPool 有账号池的引擎统一接口（Gemini 网页版 / AI Studio 与订阅引擎都实现）。
@@ -168,6 +179,7 @@ func NewManager(cfg *config.Config, st *store.Store) (*Manager, error) {
 		geminiWebModels: cfg.Routing.GeminiWebModels,
 		aiStudioModels:  cfg.Routing.AIStudioModels,
 		engineModels:    cfg.Routing.EngineModels,
+		modelKinds:      cfg.Routing.ModelKinds,
 		engines:         map[string]engine.Engine{},
 		pools:           map[string]accountPool{},
 	}
@@ -1577,7 +1589,9 @@ func (m *Manager) matchEngine(name string) (engine.Engine, bool) {
 	//    目录命中已在第 2、3 步处理；这里只处理「当前目录里还没有」的多模态请求：
 	//    交给 AI Studio 并标为专属，AI Studio 不可用时直接报它的真实错误，
 	//    绝不再走 default/auto 兜底改投第三方 Key（lyria 打到 MiniMax 的根因）。
-	if isMultimodalModel(name) {
+	//    管理员声明过的用途优先于关键词猜法：声明成视频的第三方模型
+	//    （名字里没有 video/veo）同样归多模态，声明成对话的则按对话走。
+	if m.isMediaKind(name) {
 		if eng, ok := m.engines["aistudio"]; ok {
 			return eng, true
 		}
@@ -1866,7 +1880,9 @@ func matchAny(name string, patterns []string) bool {
 	return false
 }
 
-// isMultimodalModel 判断模型是否应走引擎B（多模态生成）。
+// isMultimodalModel 判断模型是否应走 AI Studio（多模态生成）。
+// 关键词只是兜底猜法：第三方供应商的模型名未必带 image/video/veo 这类字样，
+// 猜不中又没声明时会被当成普通对话模型，改投别家供应商。
 func isMultimodalModel(name string) bool {
 	for _, kw := range []string{"image", "video", "veo", "lyria", "audio", "tts", "nano", "omni", "embedding", "music"} {
 		if strings.Contains(name, kw) {
@@ -1874,6 +1890,19 @@ func isMultimodalModel(name string) bool {
 		}
 	}
 	return false
+}
+
+// isMediaKind 该用途是否需要专用生成端点（生图、视频、音乐、语音、向量）。
+// 声明过的用途按声明算；没声明时回退到关键词猜法。
+func (m *Manager) isMediaKind(modelID string) bool {
+	name := model.CanonicalModelID(modelID)
+	if name == "" {
+		return false
+	}
+	if kind, ok := m.declaredKindOf(name); ok {
+		return model.MediaKind(kind)
+	}
+	return isMultimodalModel(name)
 }
 
 // ProbeModel 管理台模型检查：按用途走对应上游探测接口。
@@ -1936,6 +1965,14 @@ func (m *Manager) probeModel(ctx context.Context, modelID string, target engine.
 			}
 			break
 		}
+	}
+	// 管理员声明过的用途最准，目录里那份可能只是按名字猜的：
+	// 第三方供应商的模型名猜不出用途时，探测要按声明走（视频模型不该拿 chat 去探）。
+	if declared, ok := m.declaredKindOf(modelID); ok {
+		kind = declared
+		// 挂到 context 上：探测直接调引擎（绕过 Chat），引擎内部也要看到声明，
+		// 否则引擎会按名字把视频模型当成对话模型，走 chat 协议去探。
+		ctx = engine.WithModelKind(ctx, declared)
 	}
 	switch kind {
 	case model.KindImage:
@@ -2048,6 +2085,7 @@ func (m *Manager) probeCatalogModelForTarget(modelID, kind string, eng engine.En
 // Chat 非流式对话。按供应商 / 账号顺序尝试，一个供应商不通再换下一个。
 func (m *Manager) Chat(ctx context.Context, req model.ChatRequest) (*model.ChatResult, error) {
 	ctx, affinityKey, preferred := m.affinityContext(ctx, req)
+	ctx = m.withDeclaredKindCtx(ctx, req.Model)
 	engines, req, err := m.chatEnginePlan(ctx, req)
 	if err != nil {
 		return nil, err
@@ -2091,6 +2129,7 @@ func (m *Manager) ChatStream(ctx context.Context, req model.ChatRequest, sink mo
 		sink = model.TextSink(nil)
 	}
 	ctx, affinityKey, preferred := m.affinityContext(ctx, req)
+	ctx = m.withDeclaredKindCtx(ctx, req.Model)
 	engines, req, err := m.chatEnginePlan(ctx, req)
 	if err != nil {
 		return nil, err
@@ -2178,7 +2217,7 @@ func (m *Manager) resolveChatEngineCtx(ctx context.Context, req model.ChatReques
 		// 多模态（lyria / veo / image / tts 等）与目录已标明归属的模型禁止换引擎：
 		// 换到 custom 只会把请求打到不相干的第三方供应商，最终以假 404 收场。
 		// 目标引擎不可用时返回它自己的真实错误（如 engine b: worker_ready=0）。
-		if owned || isMultimodalModel(strings.ToLower(strings.TrimSpace(req.Model))) {
+		if owned || m.isMediaKind(req.Model) {
 			return nil, req, engine.UnavailableError(eng)
 		}
 		var alt engine.Engine
@@ -2225,12 +2264,19 @@ func (m *Manager) chatMediaEngine() (engine.Engine, bool) {
 	return nil, false
 }
 
-// kindOf 模型用途：优先取目录里的 kind（上游能力标记比名字更准），否则按名字推断。
+// kindOf 模型用途：优先取管理员声明的用途，其次取目录里的 kind
+// （上游能力标记比名字更准），最后才按名字推断。
+//
+// 三级顺序不能倒：第三方供应商的模型名未必带 veo/video/omni，猜不出用途时
+// 会被当成对话模型，视频请求就打到 /v1/chat/completions 上去了。
 func (m *Manager) kindOf(modelID string) string {
 	name := strings.TrimPrefix(strings.TrimSpace(modelID), "models/")
 	kind := model.ClassifyKind(name, "", nil)
 	if name == "" {
 		return kind
+	}
+	if declared, ok := m.declaredKindOf(name); ok {
+		return declared
 	}
 	for _, mi := range m.ListAllModels() {
 		if !strings.EqualFold(strings.TrimPrefix(strings.TrimSpace(mi.ID), "models/"), name) {
@@ -2242,6 +2288,103 @@ func (m *Manager) kindOf(modelID string) string {
 		break
 	}
 	return kind
+}
+
+// declaredKindOf 读显式声明的模型用途：管理台声明优先，其次配置声明（带 TTL 缓存）。
+//
+// 管理台声明优先于配置：管理员在界面上改过的用途是运行时决定，
+// 不该被一次重启后的配置文件覆盖回去。
+func (m *Manager) declaredKindOf(modelID string) (string, bool) {
+	name := model.CanonicalModelID(modelID)
+	if name == "" {
+		return "", false
+	}
+	if kind, ok := m.adminDeclaredKind(name); ok {
+		return kind, true
+	}
+	if kind, ok := m.configDeclaredKind(name); ok {
+		return kind, true
+	}
+	return "", false
+}
+
+// withDeclaredKindCtx 把管理员（或配置文件）显式声明的模型用途挂到 context 上，
+// 让引擎内部也能看到它。
+//
+// 引擎内部各写一份 model.ClassifyKind 猜用途时，声明是看不见的：
+// 第三方供应商的模型名（sora、kling 之类）没有 veo/video/omni 字样，
+// 引擎会把它当成对话模型，走 OpenAI 兼容的 chat 端点，
+// 而不是该走的 Gemini 原生图片 / 音乐协议。
+//
+// 只挂显式声明，没声明就不挂：引擎照旧按名字推断，既有行为不变。
+func (m *Manager) withDeclaredKindCtx(ctx context.Context, modelID string) context.Context {
+	if declared, ok := m.declaredKindOf(modelID); ok {
+		return engine.WithModelKind(ctx, declared)
+	}
+	return ctx
+}
+
+// DeclaredKind 读某个模型被显式声明的用途（管理台优先，其次配置）。
+// 没声明过时返回空串。
+//
+// 管理台用它把声明写进模型目录快照：快照里存的是引擎按名字猜出来的那份用途，
+// 声明过的模型存的是管理员认定的用途，重启后仍按声明走。
+func (m *Manager) DeclaredKind(modelID string) string {
+	if declared, ok := m.declaredKindOf(modelID); ok {
+		return declared
+	}
+	return ""
+}
+
+// adminDeclaredKind 读管理台声明的模型用途（带 TTL 缓存）。
+func (m *Manager) adminDeclaredKind(name string) (string, bool) {
+	if m.st == nil {
+		return "", false
+	}
+	m.kindMu.RLock()
+	if m.declaredKind != nil && time.Since(m.kindLoadedAt) < snapshotTTL {
+		kind, ok := m.declaredKind[name]
+		m.kindMu.RUnlock()
+		return kind, ok
+	}
+	m.kindMu.RUnlock()
+
+	m.kindMu.Lock()
+	defer m.kindMu.Unlock()
+	if m.declaredKind != nil && time.Since(m.kindLoadedAt) < snapshotTTL {
+		kind, ok := m.declaredKind[name]
+		return kind, ok
+	}
+	index := map[string]string{}
+	if kinds, err := m.st.DeclaredModelKinds(); err == nil {
+		index = kinds
+	}
+	m.declaredKind = index
+	m.kindLoadedAt = time.Now()
+	kind, ok := index[name]
+	return kind, ok
+}
+
+// configDeclaredKind 读配置文件里声明的模型用途（routing.model_kinds）。
+// 配置声明支持前缀通配，管理台声明只针对单个模型。
+func (m *Manager) configDeclaredKind(modelID string) (string, bool) {
+	if len(m.modelKinds) == 0 {
+		return "", false
+	}
+	kind := model.MatchDeclaredKind(m.modelKinds, modelID)
+	if kind == "" {
+		return "", false
+	}
+	return kind, true
+}
+
+// ReloadDeclaredKinds 清掉用途声明缓存，下次读取时重新从存储加载。
+// 管理台改完声明后调用，不必等 TTL 到期。
+func (m *Manager) ReloadDeclaredKinds() {
+	m.kindMu.Lock()
+	m.declaredKind = nil
+	m.kindLoadedAt = time.Time{}
+	m.kindMu.Unlock()
 }
 
 // ownershipHint 说明「查了哪些引擎、各自目录多大」，让 model_not_found 能自解释。
@@ -2576,6 +2719,7 @@ func (m *Manager) listModels(publicOnly bool) []model.ModelInfo {
 				}
 			}
 			mi = withModelKind(mi)
+			mi = m.withDeclaredKind(mi)
 			mi.ID = id
 			if mi.Engine == "" {
 				mi.Engine = name
@@ -2632,7 +2776,16 @@ func withModelKind(mi model.ModelInfo) model.ModelInfo {
 	return mi
 }
 
-// Status 全部引擎状态（engine_a/engine_b 历史键 + engine_<name> 动态键）。
+// withDeclaredKind 覆盖成管理员声明过的用途。声明优先于目录里的 kind：
+// 目录里那份对第三方模型往往只是按名字猜的。
+func (m *Manager) withDeclaredKind(mi model.ModelInfo) model.ModelInfo {
+	if declared, ok := m.declaredKindOf(mi.ID); ok {
+		mi.Kind = declared
+	}
+	return mi
+}
+
+// Status 全部引擎状态（engine_<name> 动态键）。
 func (m *Manager) Status() map[string]any {
 	out := map[string]any{}
 	for name, eng := range m.engines {

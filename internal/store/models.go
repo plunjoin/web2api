@@ -18,6 +18,9 @@ type ModelSetting struct {
 	LastCheckAt     int64  `json:"last_check_at,omitempty"`
 	LastCheckOK     bool   `json:"last_check_ok"`
 	LastCheckDetail string `json:"last_check_detail,omitempty"`
+	// Kind 管理员显式声明的模型用途（chat/image/video/music/speech/embedding/other）。
+	// 空串表示没有声明，按上游能力标记与关键词推断。
+	Kind string `json:"kind,omitempty"`
 }
 
 // modelKey 下架记录的键。带 models/ 前缀、大小写不同的写法都归到同一个裸名，
@@ -90,6 +93,11 @@ func mergeSetting(key string, a, b ModelSetting) ModelSetting {
 		keep.LastCheckOK = other.LastCheckOK
 		keep.LastCheckDetail = other.LastCheckDetail
 	}
+	// 声明的用途取非空的那个：旧库迁移后 kind 只写在一行上，
+	// 另一行是空串，取空会把声明丢掉，模型又退回按名字猜用途。
+	if keep.Kind == "" {
+		keep.Kind = other.Kind
+	}
 	return keep
 }
 
@@ -114,7 +122,7 @@ func (s *Store) DisabledModels() (map[string]struct{}, error) {
 // 同一归一化裸名只返回一条生效记录（精确键优先，其次最近更新），
 // 避免旧库里 models/x 与 x 并存时管理台展示或读取到互相矛盾的两行。
 func (s *Store) ListModelSettings() ([]ModelSetting, error) {
-	rows, err := s.db.Query(`SELECT model, enabled, updated_at, last_check_at, last_check_ok, last_check_detail
+	rows, err := s.db.Query(`SELECT model, enabled, updated_at, last_check_at, last_check_ok, last_check_detail, kind
 		FROM model_settings ORDER BY model`)
 	if err != nil {
 		return nil, err
@@ -154,7 +162,7 @@ func (s *Store) ModelSettingFor(model string) (ModelSetting, error) {
 	if key == "" {
 		return ModelSetting{}, errors.New("model 不能为空")
 	}
-	row := s.db.QueryRow(`SELECT model, enabled, updated_at, last_check_at, last_check_ok, last_check_detail
+	row := s.db.QueryRow(`SELECT model, enabled, updated_at, last_check_at, last_check_ok, last_check_detail, kind
 		FROM model_settings WHERE model = ?`, key)
 	item, err := scanModelSetting(row)
 	if err == nil {
@@ -173,7 +181,7 @@ func (s *Store) ModelSettingFor(model string) (ModelSetting, error) {
 func (s *Store) modelSettingLoose(key string) (ModelSetting, bool, error) {
 	// ORDER BY 让 updated_at 相同的旧行也有确定顺序：mergeSetting 只在严格更新时
 	// 换检查结果，没有排序时平手取哪一行取决于 SQLite 的扫描顺序，重启后可能翻转。
-	rows, err := s.db.Query(`SELECT model, enabled, updated_at, last_check_at, last_check_ok, last_check_detail
+	rows, err := s.db.Query(`SELECT model, enabled, updated_at, last_check_at, last_check_ok, last_check_detail, kind
 		FROM model_settings ORDER BY model`)
 	if err != nil {
 		return ModelSetting{}, false, err
@@ -224,7 +232,7 @@ func (s *Store) SetModelEnabled(model string, enabled bool) (ModelSetting, error
 // upsertModelEnabled 以归一化裸名为键写入开关，并把同一裸名的旧记录合并掉。
 // 合并时取「更晚更新」的检查结果，开关本身以这次写入为准。
 func upsertModelEnabled(tx *sql.Tx, key string, enabled bool, ts int64) error {
-	rows, err := tx.Query(`SELECT model, enabled, updated_at, last_check_at, last_check_ok, last_check_detail
+	rows, err := tx.Query(`SELECT model, enabled, updated_at, last_check_at, last_check_ok, last_check_detail, kind
 		FROM model_settings`)
 	if err != nil {
 		return err
@@ -277,12 +285,14 @@ func upsertModelEnabled(tx *sql.Tx, key string, enabled bool, ts int64) error {
 	if keep.LastCheckOK {
 		ok = 1
 	}
-	_, err = tx.Exec(`INSERT INTO model_settings (model, enabled, updated_at, last_check_at, last_check_ok, last_check_detail)
-		VALUES (?, ?, ?, ?, ?, ?)
+	// 声明的用途不随上下架开关变动：开关只改 enabled，kind 单独由
+	// SetModelKind 写入，这里原样带回，避免改开关时把用途抹掉。
+	_, err = tx.Exec(`INSERT INTO model_settings (model, enabled, updated_at, last_check_at, last_check_ok, last_check_detail, kind)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(model) DO UPDATE SET enabled = excluded.enabled, updated_at = excluded.updated_at,
 			last_check_at = excluded.last_check_at, last_check_ok = excluded.last_check_ok,
-			last_check_detail = excluded.last_check_detail`,
-		key, boolToInt(enabled), ts, keep.LastCheckAt, ok, keep.LastCheckDetail)
+			last_check_detail = excluded.last_check_detail, kind = excluded.kind`,
+		key, boolToInt(enabled), ts, keep.LastCheckAt, ok, keep.LastCheckDetail, keep.Kind)
 	return err
 }
 
@@ -320,6 +330,63 @@ func (s *Store) SetModelsEnabled(models []string, enabled bool) (int, error) {
 		return 0, err
 	}
 	return len(ids), nil
+}
+
+// SetModelKind 声明某个模型的用途。kind 为空串表示取消声明（回到按能力
+// 标记与关键词推断）。不影响上下架开关与检查记录。
+func (s *Store) SetModelKind(name, kind string) (ModelSetting, error) {
+	key := modelKey(name)
+	if key == "" {
+		return ModelSetting{}, errors.New("model 不能为空")
+	}
+	kind = model.NormalizeKind(kind)
+	ts := now()
+	// 声明用途不改变上下架：沿用当前开关值，避免给已下架的模型顺手放行。
+	// 这一读必须在开事务之前：连接池只留一个连接，事务开着时再查库会一直等
+	// 空连接，直接卡死。
+	enabled, err := s.ModelEnabled(key)
+	if err != nil {
+		return ModelSetting{}, err
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return ModelSetting{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := upsertModelEnabled(tx, key, enabled, ts); err != nil {
+		return ModelSetting{}, err
+	}
+	if _, err := tx.Exec(`UPDATE model_settings SET kind = ?, updated_at = ? WHERE model = ?`,
+		kind, ts, key); err != nil {
+		return ModelSetting{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return ModelSetting{}, err
+	}
+	return s.ModelSettingFor(key)
+}
+
+// DeclaredModelKinds 读出所有显式声明过用途的模型（归一化裸名 → 用途）。
+// 路由层用它纠正按名字猜出来的用途：第三方供应商的模型名未必带
+// veo/video/omni 这类关键词，猜不中就会把视频模型当成对话模型。
+func (s *Store) DeclaredModelKinds() (map[string]string, error) {
+	list, err := s.ListModelSettings()
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, item := range list {
+		kind := model.NormalizeKind(item.Kind)
+		if kind == "" {
+			continue
+		}
+		key := modelKey(item.Model)
+		if key == "" {
+			continue
+		}
+		out[key] = kind
+	}
+	return out, nil
 }
 
 // RecordModelCheck 写入最近一次模型检查结果（不改变 enabled，除非尚无记录则默认启用）。
@@ -502,7 +569,7 @@ func (s *Store) DeleteEngineCatalog(engine string) error {
 func scanModelSetting(row modelSettingScanner) (ModelSetting, error) {
 	var item ModelSetting
 	var enabled, checkOK int
-	if err := row.Scan(&item.Model, &enabled, &item.UpdatedAt, &item.LastCheckAt, &checkOK, &item.LastCheckDetail); err != nil {
+	if err := row.Scan(&item.Model, &enabled, &item.UpdatedAt, &item.LastCheckAt, &checkOK, &item.LastCheckDetail, &item.Kind); err != nil {
 		return ModelSetting{}, err
 	}
 	item.Enabled = enabled != 0

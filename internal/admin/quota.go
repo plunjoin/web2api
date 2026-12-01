@@ -326,7 +326,7 @@ func (a *API) handleRefreshModels(w http.ResponseWriter, r *http.Request) {
 						if err != nil {
 							res.Error = err.Error()
 							a.logger.Printf("[models] 供应商 %s 获取模型失败: %v", base, err)
-						} else if catalog := catalogFromModels(got); true {
+						} else if catalog := a.catalogFromModelsDeclared(got); true {
 							added, saveErr := a.st.ReplaceEngineCatalog(res.Engine, catalog)
 							if saveErr != nil {
 								res.Error = saveErr.Error()
@@ -356,7 +356,7 @@ func (a *API) handleRefreshModels(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				res.Error = err.Error()
 				a.logger.Printf("[models] 供应商 %s 获取模型失败: %v", name, err)
-			} else if catalog := catalogFromModels(got); true {
+			} else if catalog := a.catalogFromModelsDeclared(got); true {
 				added, saveErr := a.st.ReplaceEngineCatalog(name, catalog)
 				if saveErr != nil {
 					res.Error = saveErr.Error()
@@ -425,7 +425,7 @@ func (a *API) handleRefreshEngineModels(w http.ResponseWriter, r *http.Request) 
 		writeJSON(w, http.StatusBadGateway, map[string]any{"error": err.Error(), "engine": name})
 		return
 	}
-	grouped := groupCatalog(name, got)
+	grouped := groupCatalog(name, a.catalogFromModelsDeclared(got))
 	if name == "custom" {
 		// 整包 "custom" 快照是按上游地址分桶前的旧键：单供应商刷新时清掉它，
 		// 避免模型页把同一个模型同时标成「第三方 Key」和具体供应商；全量刷新
@@ -461,11 +461,29 @@ func catalogFromModels(models []model.ModelInfo) []store.CatalogModel {
 	return out
 }
 
+// catalogFromModelsDeclared 同 catalogFromModels，但把管理员声明过的用途写进快照。
+//
+// 引擎目录里的 kind 是按模型名猜出来的：第三方供应商的视频模型（sora、kling 之类）
+// 名字里没有 veo/video/omni，猜出来是「对话」。快照是跨重启的持久记录，
+// 存猜的用途等于把误判固化下来——声明过的模型存管理员认定的用途。
+func (a *API) catalogFromModelsDeclared(models []model.ModelInfo) []store.CatalogModel {
+	out := catalogFromModels(models)
+	if a.mgr == nil {
+		return out
+	}
+	for i := range out {
+		if declared := a.mgr.DeclaredKind(out[i].Model); declared != "" {
+			out[i].Kind = declared
+		}
+	}
+	return out
+}
+
 // groupCatalog 把一次拉取的结果按快照键分组。第三方 Key 的模型自带上游地址
 // （Engine 形如 "custom|<base_url>"），每个地址单独成组；其余引擎整组归到引擎名下。
-func groupCatalog(engineName string, models []model.ModelInfo) map[string][]store.CatalogModel {
+func groupCatalog(engineName string, models []store.CatalogModel) map[string][]store.CatalogModel {
 	out := map[string][]store.CatalogModel{}
-	for _, item := range catalogFromModels(models) {
+	for _, item := range models {
 		key := engineName
 		if engineName == "custom" && strings.HasPrefix(item.Engine, "custom|") {
 			key = item.Engine
@@ -486,6 +504,9 @@ func (a *API) handleModels(w http.ResponseWriter, r *http.Request) {
 		Available       bool    `json:"available"`
 		Enabled         bool    `json:"enabled"`
 		Kind            string  `json:"kind,omitempty"`
+		// DeclaredKind 管理员显式声明的用途；为空表示没声明，
+		// 前端此时显示的是按名字猜出来的那份。
+		DeclaredKind    string  `json:"declared_kind,omitempty"`
 		Free            bool    `json:"free,omitempty"`
 		Multiplier      float64 `json:"multiplier"`
 		LastCheckAt     int64   `json:"last_check_at,omitempty"`
@@ -538,6 +559,7 @@ func (a *API) handleModels(w http.ResponseWriter, r *http.Request) {
 				view.LastCheckAt = s.LastCheckAt
 				view.LastCheckOK = s.LastCheckOK
 				view.LastCheckDetail = s.LastCheckDetail
+				view.DeclaredKind = model.NormalizeKind(s.Kind)
 			}
 			out = append(out, view)
 		}
@@ -592,6 +614,7 @@ func (a *API) handleModels(w http.ResponseWriter, r *http.Request) {
 			out = append(out, modelView{
 				ID: s.Model, DisplayName: modelDisplayName(liveDisplay, s.Model), Engine: eng,
 				Available: liveAvailable[key], Enabled: s.Enabled, Multiplier: multiplier,
+				Kind: model.NormalizeKind(s.Kind),
 				LastCheckAt: s.LastCheckAt, LastCheckOK: s.LastCheckOK, LastCheckDetail: s.LastCheckDetail,
 			})
 		}
@@ -600,7 +623,11 @@ func (a *API) handleModels(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"models": out, "fetched_at": fetchedAt})
 }
 
-// handlePatchModel PATCH /admin/api/models/{model...}：设置模型是否对下游开放。
+// handlePatchModel PATCH /admin/api/models/{model...}：设置模型是否对下游开放，
+// 以及显式声明模型用途（kind）。
+//
+// enabled 与 kind 都是可选的：只传 enabled 就是单纯上下架；只传 kind 就是
+// 声明用途（第三方供应商的模型名猜不出用途时靠它纠正）；两个都传就一起改。
 func (a *API) handlePatchModel(w http.ResponseWriter, r *http.Request) {
 	modelID := strings.TrimSpace(r.PathValue("model"))
 	if modelID == "" {
@@ -608,16 +635,48 @@ func (a *API) handlePatchModel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Enabled *bool `json:"enabled"`
+		Enabled *bool   `json:"enabled"`
+		Kind    *string `json:"kind"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Enabled == nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "请提供 enabled"})
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "无效 JSON"})
 		return
 	}
-	setting, err := a.st.SetModelEnabled(modelID, *req.Enabled)
+	if req.Enabled == nil && req.Kind == nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "请提供 enabled 或 kind"})
+		return
+	}
+	if req.Kind != nil {
+		// 空串表示取消声明（回到按能力标记与关键词推断），不算非法值；
+		// 只有填了非空内容却认不出来的用途才报错。
+		if strings.TrimSpace(*req.Kind) != "" && model.NormalizeKind(*req.Kind) == "" {
+			writeJSON(w, http.StatusBadRequest, map[string]any{
+				"error": "kind 不合法（可选：chat、image、video、music、speech、embedding、other；传空字符串取消声明）"})
+			return
+		}
+	}
+	setting, err := a.st.ModelSettingFor(modelID)
 	if err != nil {
 		storeError(w, err)
 		return
+	}
+	if req.Enabled != nil {
+		setting, err = a.st.SetModelEnabled(modelID, *req.Enabled)
+		if err != nil {
+			storeError(w, err)
+			return
+		}
+	}
+	if req.Kind != nil {
+		setting, err = a.st.SetModelKind(modelID, *req.Kind)
+		if err != nil {
+			storeError(w, err)
+			return
+		}
+		// 路由层的用途缓存要立刻失效，否则声明要等 TTL 到期才生效。
+		if a.mgr != nil {
+			a.mgr.ReloadDeclaredKinds()
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "model": setting})
 }

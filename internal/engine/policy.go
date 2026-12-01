@@ -3,7 +3,11 @@
 // 引擎在进程内持有一份快照，避免选号热路径上查库。
 package engine
 
-import "strings"
+import (
+	"strings"
+
+	"web2api/internal/model"
+)
 
 // PolicyKind 区分策略约束的生成任务类型。
 type PolicyKind string
@@ -11,7 +15,7 @@ type PolicyKind string
 const (
 	// PolicyKindImage 图片生成（Flow 的文生图 / Nano Banana）。
 	PolicyKindImage PolicyKind = "image"
-	// PolicyKindVideo 视频生成（Flow 的文生视频 / Veo）。
+	// PolicyKindVideo 视频生成（文生视频、图生视频等长任务视频）。
 	PolicyKindVideo PolicyKind = "video"
 )
 
@@ -74,24 +78,18 @@ type PolicyStore interface {
 // PolicyKindForModel 按模型 ID 推断该模型属于哪一类生成任务。
 // 用于把「图片任务」和「视频任务」分别对应到账号策略的两个开关与两个并发上限。
 //
-// 判定沿用 model.ClassifyKind 的关键词口径（veo/omni → 视频，
+// 判定沿用 model.ClassifyKind 的口径（veo/omni → 视频，
 // imagen/image/nano-banana → 图片），但这里只做图片/视频的二分：
 // 聊天、音乐、语音等任务不受这两个开关约束。
 func PolicyKindForModel(modelID string) PolicyKind {
-	name := strings.ToLower(strings.TrimSpace(modelID))
+	name := strings.TrimSpace(modelID)
 	if name == "" {
 		return ""
 	}
-	base := name
-	if idx := strings.LastIndex(name, "/"); idx >= 0 {
-		base = name[idx+1:]
-	}
-	switch {
-	case strings.Contains(base, "veo") || strings.Contains(base, "omni") ||
-		strings.Contains(base, "video"):
+	switch model.ClassifyKind(name, "", nil) {
+	case model.KindVideo:
 		return PolicyKindVideo
-	case strings.Contains(base, "imagen") || strings.Contains(base, "image") ||
-		strings.Contains(base, "nano-banana"):
+	case model.KindImage:
 		return PolicyKindImage
 	default:
 		return ""

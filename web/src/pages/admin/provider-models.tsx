@@ -5,11 +5,12 @@ import { CheckCircle2, Download, Plus, RefreshCw, Search, X } from 'lucide-react
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/states'
 import { Pill, StatusDot } from '@/components/status'
-import { ModelKindPill } from '@/components/model-kind'
+import { ModelKindPill, modelKindLabel } from '@/components/model-kind'
 import { ProviderIcon } from '@/components/provider-icon'
 import { api } from '@/lib/api'
 import { resolveProvider } from '@/lib/provider-presets'
@@ -17,6 +18,20 @@ import { engineLabel, type ModelInfo } from '@/lib/types'
 import { hasModelLabel, modelLabel } from '@/lib/utils'
 
 type CheckResult = { model: string; ok: boolean; detail?: string; enabled: boolean }
+
+// 可声明的用途。空串 = 未声明，按模型名关键词推断。
+// Radix 的 Select 不接受空字符串选项值，用 none 代表「未声明」。
+const KIND_NONE = 'none'
+const declarableKinds = [
+  { id: KIND_NONE, label: '未声明' },
+  { id: 'chat', label: '对话' },
+  { id: 'image', label: '生图' },
+  { id: 'video', label: '视频' },
+  { id: 'music', label: '音乐' },
+  { id: 'speech', label: '语音' },
+  { id: 'embedding', label: '向量' },
+  { id: 'other', label: '其他' },
+]
 
 export interface ProviderTarget {
   engine: string
@@ -110,6 +125,22 @@ export function ProviderModelsDialog({
       await api('/admin/api/models/batch', { method: 'POST', json: { models: ids, enabled } })
       toast.success(enabled ? `已开放 ${ids.length} 个模型` : `已下架 ${ids.length} 个模型`)
       setSelected(new Set())
+      await qc.invalidateQueries({ queryKey: ['admin', 'models'] })
+    } catch (e) {
+      toast.error((e as Error).message)
+    } finally {
+      setApplying(false)
+    }
+  }
+
+  // 声明用途：第三方供应商的模型名（sora、kling 之类）猜不出用途，
+  // 声明成 video 才走 /v1/videos；空串表示取消声明，回到按名字推断。
+  const declareKind = async (id: string, kind: string) => {
+    const value = kind === KIND_NONE ? '' : kind
+    setApplying(true)
+    try {
+      await api(`/admin/api/models/${encodeURIComponent(id)}`, { method: 'PATCH', json: { kind: value } })
+      toast.success(value ? `已声明 ${id} 为${modelKindLabel(value)}模型` : `已取消 ${id} 的用途声明`)
       await qc.invalidateQueries({ queryKey: ['admin', 'models'] })
     } catch (e) {
       toast.error((e as Error).message)
@@ -260,6 +291,7 @@ export function ProviderModelsDialog({
                         <span className="truncate text-xs" title={modelLabel(m.id, m.display_name)}>{modelLabel(m.id, m.display_name)}</span>
                         {m.free && <Pill tone="success">免费</Pill>}
                         <ModelKindPill kind={m.kind} />
+                        {m.declared_kind && <Pill tone="primary">已声明</Pill>}
                       </div>
                       {hasModelLabel(m.id, m.display_name) && (
                         <div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground" title={m.id}>
@@ -279,6 +311,22 @@ export function ProviderModelsDialog({
                       {busy ? <RefreshCw className="animate-spin" /> : <CheckCircle2 />}
                       测试
                     </Button>
+                    <Select
+                      value={m.declared_kind || KIND_NONE}
+                      disabled={applying}
+                      onValueChange={(value) => declareKind(m.id, value)}
+                    >
+                      <SelectTrigger className="h-7 w-24" aria-label={`声明 ${m.id} 的用途`}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {declarableKinds.map((k) => (
+                          <SelectItem key={k.id} value={k.id}>
+                            {k.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <Switch
                       checked={m.enabled !== false}
                       disabled={applying}
