@@ -1,4 +1,4 @@
-// window.go 统计 deepseek-v4.1-flash 的专属 token 窗口，复刻 magpie 插件的
+// window.go 统计 deepseek-v4.1-flash 的专属 token 窗口，
 // CN_ESTIMATED_WINDOWS / freeWindowOf。
 //
 // WorkBuddy 对 deepseek-v4.1-flash 有一个独立的 token 配额（按账号、按 24h），
@@ -6,13 +6,13 @@
 // （"将在 … UTC+8 重置" / "reset at …"）。cap 是实测值：国服约 2e8，国际服约
 // 1e8。窗口是固定 24h，从上一个窗口结束后第一条被应答的请求开始算。
 //
-// 读法有两种，拒绝优先（与 magpie 一致）：
+// 读法有两种，拒绝优先：
 //   - 本进程记录的该账号 deepseek 请求 token 之和（in + out，见下）——直到账号
 //     第一次被拒绝前都成立，是估算，展示用（Aside，不参与停号）。
 //   - 拒绝文案里带的重置时刻仍在前方——这是唯一的精确信号，把卡片钉满。
 //
 // 注意：WorkBuddy 上游的 usage.prompt_tokens 已含缓存 token（OpenAI 兼容语义），
-// 所以这里用 prompt_tokens + completion_tokens 即等价于 magpie 的
+// 所以这里用 prompt_tokens + completion_tokens 即等价于
 // in + cache_read + out。
 package workbuddy
 

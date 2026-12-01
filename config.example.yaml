@@ -22,7 +22,7 @@ routing:
   engine_models:                    # 订阅/第三方引擎的强制路由模型
     codex: []                      # 例：["gpt-*"]
     workbuddy: []                  # 例：["auto-chat"]
-    flow: []                       # 例：["veo-3.1-*", "gemini-3.1-flash-image-*"]
+    flow: []                       # 例：["veo-3.1", "omni-*", "gemini-3.1-flash-image-*"]
     custom: []                     # 例：["gpt-4o", "claude-*"]
 
   # 显式声明模型用途：模型名 → 用途（chat | image | video | music | speech | embedding | other）
@@ -41,6 +41,11 @@ routing:
     #   sora-2: "video"
     #   kling-v2: "video"
     #   "gpt-image-1": "image"
+    # MiniMax 媒体模型（名字不带 video 关键词，必须显式声明）：
+    #   "MiniMax-H3": "video"
+    #   "MiniMax-H3-Highspeed": "video"
+    #   "MiniMax-H3-Lite": "video"
+    #   "MiniMax-H3-Max": "video"
 
 # ------------------------------------------------------------
 # Gemini Web：gemini.google.com 网页版（Go 原生逆向，Cookie 会话）

@@ -1,15 +1,15 @@
 package gateway
 
 // 多模态文档以实际网关适配能力为准；透传示例需上游支持对应协议。
-const mediaAPIOverview = `所有生成请求使用 Authorization: Bearer sk-...。先 GET /v1/models 获取实际可用的模型 ID；示例模型只有出现在当前目录并具备生成额度时才能使用。
+const mediaAPIOverview = `所有生成请求使用 Authorization: Bearer sk-...。先 GET /v1/models 获取实际可用的模型 ID；目录只返回 ID、用途和可用状态，不返回视频参数能力。示例模型只有出现在当前目录并具备生成额度时才能使用。
 
 ## 生成接口怎么选
 
-| 用途 | AI Studio native（默认） | AI Studio upstream 且 passthrough=true |
-| --- | --- | --- |
-| 图片生成 | POST /v1/images/generations（原生接口，或 POST /v1/chat/completions 选择图片模型） | POST /v1/images/generations，需上游实现该接口 |
-| 音频生成 | POST /v1/chat/completions，选择 TTS/音频模型 | POST /v1/audio/speech，需上游实现该接口 |
-| 视频生成 | POST /v1/videos → GET /v1/videos/{id} → GET /v1/videos/{id}/content | 这三条标准视频路由仍要求 native 模式，不能当作上游视频透传使用 |
+| 用途 | 接口 |
+| --- | --- |
+| 图片生成 | POST /v1/images/generations；上游实现了该接口就原样透传，Flow / AI Studio native 则转成内部生成。也可用 POST /v1/chat/completions 选择图片模型 |
+| 音频生成 | POST /v1/chat/completions 选择 TTS/音频模型；或 POST /v1/audio/speech 透传，需上游实现该接口 |
+| 视频生成 | POST /v1/videos → GET /v1/videos/{id} → GET /v1/videos/{id}/content，所有视频模型通用（AI Studio native、Google Flow、第三方 OpenAI 兼容视频与 MiniMax），不依赖 upstream 透传 |
 
 native 图片和音频生成返回聊天 JSON，媒体位于 choices[0].message.content 中的 Markdown 链接，通常是 data:MIME;base64,...。图片/音频专用透传接口直接保留上游的响应结构。
 
@@ -45,7 +45,7 @@ const nativeMediaDescription = `## 图片生成（AI Studio native）
 
 image_size 是图片输出边长，取值 512、1K、2K、4K。AI Studio 要求 K 大写；Flow 大小写均可。Flow 公开图片模型只有 gemini-3.1-flash-image 和 gemini-3.1-flash-lite-image，分辨率和画幅用 image_size、aspect_ratio，不必再按后缀选型号。旧的带后缀 ID 仍是别名；显式传 1K/512 表示不放大。图片请求需要足够大的 max_tokens；省略时本机曾返回 HTTP 200 且正文为空，max_tokens 2048 配 image_size 4K 返回过 image/jpeg、5504x3072。
 
-resolution 是 Omni 视频分辨率，取值 360p、720p、1080p、4k，4k 的 k 小写。gemini-omni-1.1-flash 配 resolution 4k 返回过 video/mp4、h264、3840x2160。视频长任务不要用这个字段，改走 /v1/videos 的 size。
+resolution 是 Omni 视频分辨率，取值 360p、720p、1080p、4k，4k 的 k 小写。gemini-omni-1.1-flash 配 resolution 4k 返回过 video/mp4、h264、3840x2160。视频长任务不要用这个字段，改走 /v1/videos 的 resolution。
 
 image_config、speech_config、response_modalities、voice、OpenAI 的 size、n 或 response_format 仍然不会设置生成参数。原生消息适配只提取文本，不能用 image_url 或 input_audio 完成参考图编辑、音频输入。
 
@@ -106,53 +106,54 @@ func mediaChatResponse(modelID, content string) map[string]any {
 
 func addVideoAPIDocs(paths, schemas map[string]any) {
 	create := paths["/v1/videos"].(map[string]any)["post"].(map[string]any)
-	create["description"] = `AI Studio native 与 Google Flow 引擎可用。model 和 prompt 必填，创建成功返回 202 JSON 和任务 id，此时还没有视频文件。使用返回的真实 id 轮询 GET /v1/videos/{id}，status=completed 后请求 GET /v1/videos/{id}/content 下载 MP4；status=failed 则终止轮询。
+	create["description"] = `所有视频模型通用，不区分提供方。model 和 prompt 必填，创建成功返回 202 JSON 和任务 id，此时还没有视频文件。使用返回的真实 id 轮询 GET /v1/videos/{id}，status=completed 后请求 GET /v1/videos/{id}/content 下载 MP4；status=failed 则终止轮询，此时 error 始终存在，上游没有给出原因时 message 为「视频生成失败，上游未说明原因」。
 
-Flow 公开目录只列出 13 个基础型号：veo-3.1-lite / fast / quality（文生），omni-1.1-flash、omni-1.2-flash，veo-3.1-lite / fast / quality-i2v，veo-3.1-lite / fast-r2v（没有 veo-3.1-quality-r2v），veo-3.1-lite / fast / quality-extend。画幅用 aspect_ratio（也可用 aspectRatio；常见 16:9 / landscape、9:16 / portrait、1:1 / square），时长用 seconds（别名 duration_seconds、duration），分辨率用 size 或 resolution（360p、720p、1080p、4k）。省略参数时沿用基础模型或旧别名的默认值，网关不会强制写成 4 秒。旧的带画幅/时长后缀的 ID 仍可作为别名。图生和首尾帧模型可用 image_urls 传入参考图。
-
-下面是 Flow 文生视频示例。veo-3.1-fast-generate-preview 是 AI Studio 目录中的型号，不要把它当成 Flow 基础模型。
+生成方式、档位、画幅与时长都是请求参数，不编码进模型 ID：mode 选 text_to_video / image_to_video / first_last_frame；图生视频请显式传 image_to_video，省略 mode 不会因为带了图片就自动切换。mode=extend 或非空 video 当前返回 400 unsupported_parameter，Flow 的旧 -extend 别名同样拒绝。quality 选 lite / fast / quality，仅 Flow veo-3.1 使用。画幅用 aspect_ratio（Flow 常见 16:9 / landscape、9:16 / portrait、1:1 / square；MiniMax 另支持 4:3 / 3:4 / 21:9），时长用 seconds（也接受 "8s"），分辨率用 resolution（Flow / AI Studio：360p、720p、1080p、4k，4k 的 k 小写；MiniMax：768P / 1080P / 2K / 4K）。GET /v1/models 只返回模型和用途，不返回参数能力。progress 始终返回 0 到 100，创建时为 0。Flow / AI Studio 会预校验部分参数并可能返回 400，第三方 / MiniMax 由上游校验。参考素材用 images，每项 {url, role}；Flow 主要按数组顺序取图，AI Studio 只认 data URI 首帧，第三方 / MiniMax 按顺序发送。
 
 ` + "```bash\n" + `curl http://localhost:8800/v1/videos \
   -H 'Authorization: Bearer sk-xxxxxxxx' \
   -H 'Content-Type: application/json' \
-  -d '{"model":"veo-3.1-lite","prompt":"a red apple on a table, slow push-in, no text or watermark","seconds":4,"aspect_ratio":"16:9","size":"720p"}'
+  -d '{"model":"veo-3.1","prompt":"a red apple on a table, slow push-in, no text or watermark","quality":"fast","seconds":8,"aspect_ratio":"16:9","resolution":"1080p"}'
 ` + "```\n" + `
-AI Studio 可用 veo-3.1-fast-generate-preview；该型号的 4k 需要 seconds 8，默认 4 秒会被上游拒绝。时长、比例和分辨率由对应引擎校验；示例参数需该模型支持。HTTP 429 / 协议码 8 表示上游限流或配额问题，需检查对应账户资格、计费和用量，降低分辨率不能保证恢复。
-
-AI Studio 路径当前只接受文本提示词，参考图、首尾帧、负向提示词等尚未映射到该引擎。`
+省略参数时沿用模型或上游默认值。具体时长、比例和分辨率组合由承接的引擎或上游校验；示例参数需该模型支持。HTTP 429 表示上游限流或配额问题，需检查对应账户资格、计费和用量，降低分辨率不能保证恢复。`
 	create["requestBody"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["examples"] = map[string]any{
-		"flowLite": mediaExample("Flow 文生视频（4 秒 / 720p）", map[string]any{"model": "veo-3.1-lite", "prompt": "a red apple on a table, slow push-in, no text or watermark", "seconds": 4, "aspect_ratio": "16:9", "size": "720p"}),
-		"studio4k": mediaExample("AI Studio 8 秒 / 4k", map[string]any{"model": "veo-3.1-fast-generate-preview", "prompt": "a red circle moving once", "size": "4k", "seconds": 8}),
-		"defaults": mediaExample("AI Studio 使用默认参数（需模型支持）", map[string]any{"model": "veo-3.1-fast-generate-preview", "prompt": "一只橘猫在雨后的街头奔跑"}),
+		"text":      mediaExample("文生视频", map[string]any{"model": "veo-3.1", "prompt": "a red apple on a table, slow push-in, no text or watermark", "quality": "fast", "seconds": 8, "aspect_ratio": "16:9", "resolution": "1080p"}),
+		"image":     mediaExample("图生视频", map[string]any{"model": "veo-3.1", "prompt": "镜头缓缓推近", "mode": "image_to_video", "images": []any{map[string]any{"url": "https://example.com/forest.png", "role": "first_frame"}}}),
+		"firstLast": mediaExample("首尾帧", map[string]any{"model": "veo-3.1", "prompt": "镜头从森林推近湖面", "mode": "first_last_frame", "seconds": 6, "images": []any{map[string]any{"url": "https://example.com/forest.png", "role": "first_frame"}, map[string]any{"url": "https://example.com/lake.png", "role": "last_frame"}}}),
 	}
-	created := map[string]any{"id": "video_abc123", "object": "video", "status": "in_progress", "model": "veo-3.1-fast-generate-preview", "created_at": 1760000000, "seconds": "8", "size": "1920x1080"}
+	created := map[string]any{"id": "video_abc123", "object": "video", "status": "in_progress", "model": "veo-3.1", "created_at": 1760000000, "seconds": "8", "progress": 0}
 	create["responses"].(map[string]any)["202"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["example"] = created
-	create["responses"].(map[string]any)["429"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["example"] = map[string]any{"error": map[string]any{"message": "AI Studio GenerateVideo 返回 HTTP 429、协议错误码 8: You exceeded your current quota", "type": "rate_limit_error", "code": "rate_limit_exceeded"}}
+	create["responses"].(map[string]any)["429"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["example"] = map[string]any{"error": map[string]any{"message": "上游返回 HTTP 429: You exceeded your current quota", "type": "rate_limit_error", "code": "rate_limit_exceeded"}}
 	poll := paths["/v1/videos/{id}"].(map[string]any)["get"].(map[string]any)
-	poll["description"] = "用创建响应中的 id 查询（示例 video_abc123 是占位符）。in_progress：等待数秒后继续查询；completed：读取 output.url 或下载 /v1/videos/{id}/content；failed：生成结束但没有输出文件，停止轮询。当前 failed 响应不附带上游详细失败原因。\n\n```bash\ncurl http://localhost:8800/v1/videos/video_abc123 -H 'Authorization: Bearer sk-xxxxxxxx'\n```"
-	completed := map[string]any{"id": "video_abc123", "object": "video", "status": "completed", "model": "veo-3.1-fast-generate-preview", "created_at": 1760000000, "seconds": "8", "size": "1920x1080", "output": map[string]any{"file_id": "file_example", "mime_type": "video/mp4", "url": "/v1/videos/video_abc123/content"}}
-	poll["responses"].(map[string]any)["200"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["examples"] = map[string]any{"inProgress": mediaExample("生成中", created), "completed": mediaExample("可下载", completed), "failed": mediaExample("生成结束但无文件", map[string]any{"id": "video_abc123", "object": "video", "status": "failed"})}
+	poll["description"] = "用创建响应中的 id 查询（示例 video_abc123 是占位符）。in_progress：等待数秒后继续查询；progress 始终存在，为 0 到 100，创建时为 0。completed：读取 output.url 或下载 /v1/videos/{id}/content；failed：生成结束但没有输出文件，停止轮询；error 始终存在，上游没有给出原因时 message 为「视频生成失败，上游未说明原因」。\n\n```bash\ncurl http://localhost:8800/v1/videos/video_abc123 -H 'Authorization: Bearer sk-xxxxxxxx'\n```"
+	completed := map[string]any{"id": "video_abc123", "object": "video", "status": "completed", "model": "veo-3.1", "created_at": 1760000000, "seconds": "8", "progress": 100, "output": map[string]any{"file_id": "file_example", "mime_type": "video/mp4", "url": "/v1/videos/video_abc123/content"}}
+	failed := map[string]any{"id": "video_abc123", "object": "video", "status": "failed", "model": "veo-3.1", "error": map[string]any{"code": "content_policy", "message": "提示词违反内容策略"}}
+	poll["responses"].(map[string]any)["200"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["examples"] = map[string]any{"inProgress": mediaExample("生成中", created), "completed": mediaExample("可下载", completed), "failed": mediaExample("生成失败", failed)}
 	download := paths["/v1/videos/{id}/content"].(map[string]any)["get"].(map[string]any)
 	download["description"] = "仅 status=completed 且存在输出文件时返回视频二进制。将响应保存到文件；未完成或没有输出文件时返回 409 JSON。\n\n```bash\ncurl http://localhost:8800/v1/videos/video_abc123/content -H 'Authorization: Bearer sk-xxxxxxxx' -o output.mp4\n```"
 	props := schemas["VideoCreateRequest"].(map[string]any)["properties"].(map[string]any)
 	descriptions := map[string]string{
-		"model":            "实时目录中支持视频长任务的模型 ID。Flow 请用 13 个基础型号（如 veo-3.1-lite）；veo-3.1-fast-generate-preview 属于 AI Studio。需要账户具备生成资格和可用额度。",
-		"prompt":           "视频内容描述，必填且不能全为空白。",
-		"seconds":          "时长（秒），可用整数或整数文本，如 8 或 \"8\"。Flow 省略时沿用基础模型或旧别名的默认时长，网关不会强制写成 4。AI Studio 省略时仍默认 4。veo-3.1-fast-generate-preview 的 4k 不能用 4 秒，需 seconds 8。",
-		"duration_seconds": "seconds 的整数别名；非零时优先于 seconds，不要同时指定两者。也可使用 duration。",
-		"aspect_ratio":     "视频比例。Flow 常见 16:9 / landscape、9:16 / portrait、1:1 / square；也可用 aspectRatio。省略时沿用基础模型或旧别名的默认画幅。AI Studio 常见 16:9、9:16，省略时默认 16:9。",
-		"resolution":       "生成分辨率，取值 360p、720p、1080p、4k（k 小写）。若传入合法分辨率，会覆盖 size。",
-		"size":             "生成分辨率，与 resolution 相同取值（360p、720p、1080p、4k，4k 的 k 小写）。veo-3.1-fast-generate-preview 的 4k 需要 seconds 8；4 秒会被上游拒绝。",
+		"model":        "GET /v1/models 中支持视频长任务的模型 ID。需要账户具备生成资格和可用额度。",
+		"prompt":       "视频内容描述，必填且不能全为空白。",
+		"mode":         "生成方式：text_to_video、image_to_video、first_last_frame。图生视频请显式传 image_to_video；省略时由引擎按默认行为处理，不会仅因带图自动切换。",
+		"quality":      "生成档位：lite、fast、quality，仅 Flow veo-3.1 使用；其他引擎忽略。",
+		"seconds":      "时长（秒），整数或整数文本，如 8 或 \"8\"，也接受 \"8s\"。省略时沿用模型默认时长。",
+		"aspect_ratio": "画幅。Flow 支持 16:9 / 9:16 / 1:1（含 landscape / portrait / square）；AI Studio 常见 16:9、9:16；MiniMax 另支持 4:3、3:4、21:9；第三方原样发送。省略时沿用模型默认画幅。",
+		"resolution":   "首选分辨率。Flow / AI Studio：360p、720p、1080p、4k（k 小写）；MiniMax：768P、1080P、2K、4K，也接受宽x高并按高度换算档位；第三方原样发送。取值取决于模型和上游。",
+		"n":            "结果数量，默认 1；多数上游只接受 1。",
+		"images":       "参考素材，每项 {url, role}。role 取 first_frame、last_frame、reference，省略视为 reference。Flow 主要按数组顺序，AI Studio 只把 data URI 首帧用于图生，第三方 / MiniMax 按顺序发送。",
 	}
 	for name, description := range descriptions {
 		props[name].(map[string]any)["description"] = description
 	}
 	props["prompt"].(map[string]any)["example"] = "被浓雾笼罩的森林，体现阴森的感觉"
 	videoProps := schemas["VideoResponse"].(map[string]any)["properties"].(map[string]any)
-	videoProps["id"].(map[string]any)["description"] = "上游任务 ID，查询和下载必须使用创建时返回的原值。"
+	videoProps["id"].(map[string]any)["description"] = "任务 ID，查询和下载必须使用创建时返回的原值。"
 	videoProps["seconds"].(map[string]any)["description"] = "时长以字符串返回，例如 \"8\"。"
 	videoProps["status"].(map[string]any)["description"] = "in_progress 继续轮询；completed 下载视频；failed 停止轮询。"
+	videoProps["progress"].(map[string]any)["description"] = "始终存在，范围 0 到 100；创建响应为 0。"
 	videoProps["output"].(map[string]any)["description"] = "有输出文件时出现；url 为本服务的下载路径，下载仍需 API Key。"
+	videoProps["error"].(map[string]any)["description"] = "status=failed 时始终存在；上游没有给出原因时 message 为「视频生成失败，上游未说明原因」。code 是机器可读的错误码，上游没给时缺省；message 是面向人的说明。"
 }
 
 func addMediaPassthroughDocs(paths, schemas map[string]any) {

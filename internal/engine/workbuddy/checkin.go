@@ -1,12 +1,12 @@
-// checkin.go 复刻 magpie 插件的 checkinOf：国服 WorkBuddy 的每日签到，领取当天
-// 免费积分。国际服（workbuddy-ai）没有签到活动（magpie #47），调用前先判站点。
+// checkin.go 国服 WorkBuddy 的每日签到，领取当天
+// 免费积分。国际服（workbuddy-ai）没有签到活动，调用前先判站点。
 //
 // 两个端点（POST，签名头与其它 billing 接口一致，路径带 /v2）：
 //
 //	/v2/billing/meter/checkin-activity-status  当天活动状态（active / 是否已签 / 今日积分）
 //	/v2/billing/meter/daily-checkin            领取当天积分（credit / streak_days）
 //
-// 结果分类与 magpie 一致：done（今日已签 / 1001）、claimed（领到 credit + 连续天数）、
+// done（今日已签 / 1001）、claimed（领到 credit + 连续天数）、
 // inactive（活动未开放 / 1003）、ineligible（API Key 或非官方 App 登录 / 1002 或 401）。
 // 分类出来的结果走返回值（不当作 error），只有拿不到明确答案的失败才返回 error。
 package workbuddy

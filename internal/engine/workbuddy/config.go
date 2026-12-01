@@ -130,7 +130,6 @@ func fetchConfig(ctx context.Context, proxy string, a StreamAuth) ([]ConfigModel
 	return out, nil
 }
 
-// priceOf 复刻 magpie 插件的 priceOf：credits + modelPromotions → 价格。
 // 夜间限时价格永远返回原价（不算免费）。
 type priceInfo struct {
 	Free          bool
@@ -283,7 +282,6 @@ func parseISO(v any) time.Time {
 	return time.Time{}
 }
 
-// effortsOf 复刻 magpie 的 effortsOf：模型支持的推理档位（含 none 判定）。
 func effortsOf(d map[string]any, site Site, id string) ([]string, string) {
 	var said []string
 	if r, ok := d["reasoning"].(map[string]any); ok {
@@ -346,7 +344,7 @@ func offTaken(id string) bool {
 	return id == "deepseek-v4.1-flash" || id == "deepseek-v4.1-flash-sg"
 }
 
-// textOnlyModel 复刻 magpie 的 textOnly：WorkBuddy AI 的 GLM 系列上游会
+// textOnlyModel：WorkBuddy AI 的 GLM 系列上游会
 // 吞掉图片，即便 config 说 supportsImages。
 func textOnlyModel(site Site, id string) bool {
 	return site.ID == SiteIntl.ID && strings.HasPrefix(id, "glm-")

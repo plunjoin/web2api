@@ -130,7 +130,7 @@ go build -o web2api.exe .
 只汇总就绪账号的有效额度快照，并明确标注未知部分。模型测试限定所选引擎/第三方地址，
 不再借其他供应商的同名模型返回成功；开放/下架仍是同名模型全局设置。
 WorkBuddy 授权支持临时网络错误重试、过期重建和重复完成幂等；单进程重启后需重新授权，
-多副本部署需将授权流程固定到同一实例。设计边界见 [账号池设计](docs/guide/account-pool-design.md)，参考实现的依据与差异见 [Magpie 源码对照](docs/guide/magpie-architecture-comparison.md)。
+多副本部署需将授权流程固定到同一实例。设计边界见 [账号池设计](docs/guide/account-pool-design.md)。
 
 **账号状态实时回报**：Gemini Web Cookie 校验/失效/配额；AI Studio 登录态、冷却、模型资格、
 额度 Tier 均由上游协议实时同步到管理台。
@@ -316,12 +316,12 @@ curl -X PATCH http://localhost:8800/admin/api/keys/1 \
 
 Gemini 官方参数审计（2026-10-07）：[参数映射与实现遗漏](docs/api/gemini.md)、[官方全部字段对照](docs/api/gemini-schema.md)、[中文参考详解](docs/api/gemini-reference.md)。完整表由保存的官方 OpenAPI 自动生成，包含请求、响应、工具、agent、沙箱和 SSE 的深层字段。新增[官方 Gemini 后端](docs/api/gemini-official.md)，启用后官方 Interactions 参数和 SSE 完整转发；网页登录态聊天的字段限制单独标注。
 
-生成接口的模式选择、参数、cURL 与响应读取示例见[视频生成](docs/api/videos.md)、[图片生成](docs/api/images.md)、[音频生成](docs/api/audio.md)。默认 native 模式中，图片和音频通过 `/v1/chat/completions` 返回媒体链接。图片尺寸是顶层 `image_size`（`512` / `1K` / `2K` / `4K`；AI Studio 要求 K 大写，Flow 大小写均可），Flow 图片画幅是顶层 `aspect_ratio`。Flow 公开图片模型只有 `gemini-3.1-flash-image` 和 `gemini-3.1-flash-lite-image`，旧的带后缀 ID 仍是别名。Omni 视频分辨率是顶层 `resolution`（`4k`，k 小写）。视频长任务走 `POST /v1/videos`：Flow 公开 13 个基础型号（如 `veo-3.1-lite`），画幅用 `aspect_ratio`，时长用 `seconds`（别名 `duration_seconds` / `duration`），分辨率用 `size` 或 `resolution`；旧 ID 仍是别名。AI Studio 的 `veo-3.1-fast-generate-preview` 的 4K 需要 `seconds: 8`。`/v1/images/generations` 对 Flow 和 AI Studio native 会转成内部生成；`/v1/audio/speech` 与 `/v1/music/generations` 走透传，由上游实现。**音乐/视频模型不能走 `/v1/chat/completions`**（AI Studio native 除外，它能把媒体塞进 chat 响应），误发会返回 `400 unsupported_endpoint`。
+生成接口的模式选择、参数、cURL 与响应读取示例见[视频生成](docs/api/videos.md)、[图片生成](docs/api/images.md)、[音频生成](docs/api/audio.md)。默认 native 模式中，图片和音频通过 `/v1/chat/completions` 返回媒体链接。图片尺寸是顶层 `image_size`（`512` / `1K` / `2K` / `4K`；AI Studio 要求 K 大写，Flow 大小写均可），Flow 图片画幅是顶层 `aspect_ratio`。Flow 公开图片模型只有 `gemini-3.1-flash-image` 和 `gemini-3.1-flash-lite-image`，旧的带后缀 ID 仍是别名。Omni 视频分辨率是顶层 `resolution`（`4k`，k 小写）。视频长任务走 `POST /v1/videos`，所有视频模型通用：生成方式用 `mode`（`text_to_video` / `image_to_video` / `first_last_frame`，图生需显式指定），档位用 `quality`（仅 Flow `veo-3.1`），画幅用 `aspect_ratio`，时长用 `seconds`，分辨率用 `resolution`，参考素材用 `images`（每项 `{url, role}`）。`GET /v1/models` 只列模型和用途，不返回视频参数能力；Flow / AI Studio 会预校验部分参数，第三方由上游校验。`/v1/images/generations` 对 Flow 和 AI Studio native 会转成内部生成；`/v1/audio/speech` 与 `/v1/music/generations` 走透传，由上游实现。**音乐/视频模型不能走 `/v1/chat/completions`**（AI Studio native 除外，它能把媒体塞进 chat 响应），误发会返回 `400 unsupported_endpoint`。
 端点：`POST /v1/chat/completions`（SSE 流式 + 非流式）、`GET /v1/models`、
 `GET /health`、`GET /v1/accounts`。视频使用独立长任务接口：
 `POST /v1/videos` 创建、`GET /v1/videos/{id}` 轮询、
-`GET /v1/videos/{id}/content` 下载完成的视频；AI Studio 走
-`GenerateVideo` / `GetGenerateVideoOperation`，Google Flow 走对应 Flow 协议。多模态透传
+`GET /v1/videos/{id}/content` 下载完成的视频；各引擎自己翻译成上游协议，
+对外字段不区分提供方。多模态透传
 （`/v1/images|videos|audio|music|files|embeddings`）按模型路由：请求体模型命中
 custom（第三方 Key）目录时转发对应上游（native 模式即可用，如 Google
 OpenAI 兼容端的 `gemini-embedding-*` 向量模型）；未命中时回退 AI Studio

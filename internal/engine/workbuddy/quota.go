@@ -1,4 +1,4 @@
-// quota.go 读取 WorkBuddy 账号的真实额度，并把它拆成与 magpie 一致的三窗口：
+// quota.go 读取 WorkBuddy 账号的真实额度，并把它拆成三窗口：
 //
 //	Credits        套餐基础积分（plan_base）
 //	Extra credits  套餐赠送 / 充值 / 平台奖励
@@ -243,12 +243,12 @@ func meterData(ctx context.Context, proxy string, a StreamAuth, path string, bod
 	return env.Data, nil
 }
 
-// wbCode 组包码（与 magpie 插件的 CODE 一致）。
+// wbCode 组包码。
 func wbCode(n, s string) string { return "TCACA_code_" + n + "_" + s }
 
 // paidPackageCodes / freePackageCodes 是 WorkBuddy 客户端请求包详情时必带的
 // PackageCodes：API 缺了它会拒绝（10001 "PackageCodes required"）。取自已读到的
-// magpie 插件（PAID_CODES / FREE_CODES，WorkBuddy 5.5.6 的 COMMODITY_CODES）。
+// WorkBuddy 5.5.6 的 COMMODITY_CODES）。
 var paidPackageCodes = []string{
 	wbCode("002", "AkiJS3ZHF5"), wbCode("005", "maRGyrHhw1"), wbCode("003", "FAnt7lcmRT"),
 	wbCode("023", "4xbGhMrE6q"), wbCode("026", "BaESVICNoi"), wbCode("027", "0FCGVA6vSa"),
@@ -302,7 +302,7 @@ func packageList(ctx context.Context, proxy string, a StreamAuth) ([]map[string]
 	return out, nil
 }
 
-// buildWindows 把 summary 拆成三窗口，规则与 magpie usageOf/kindsOf 一致。
+// buildWindows 把 summary 拆成三窗口。
 func buildWindows(sum map[string]any) []Window {
 	planTotal, planUsed, extraTotal, extraUsed := 0.0, 0.0, 0.0, 0.0
 	groups := mapList(sum["CreditGroups"])

@@ -31,6 +31,6 @@
 
 原生协议内部的上传 / Drive 引用能力不代表网关已实现官方 Files API。官方 data / uri 输入、Files 生命周期、交互存储、工具和后台回调的参数说明见[Gemini 参数与差距](/api/gemini)及[中文参考详解](/api/gemini-reference)。
 
-`POST /v1/videos`、`GET /v1/videos/{id}`、`GET /v1/videos/{id}/content` 固定使用原生视频适配，在 upstream 模式下不会透传，调用会返回未启用原生协议的错误。
+`POST /v1/videos`、`GET /v1/videos/{id}`、`GET /v1/videos/{id}/content` 是统一的视频长任务路由，不依赖 upstream 透传：模型命中 AI Studio native、Google Flow、第三方 Key（含 MiniMax 原生协议）的视频适配时，由对应引擎提交、轮询和下载；模型无人声明或目标引擎不支持视频时返回明确的 404 / 400，而不是把长任务静默转发到通用透传通道。
 
 默认 native 模式的图片/音频生成使用 `/v1/chat/completions`；图片/音频专用透传路径在该模式下且模型未命中 custom 目录时返回 `502`。透传只替换为服务端配置的上游认证，保留请求方法、路径、Content-Type 和请求体，以及上游响应状态、响应头和正文；字段支持范围及默认值由上游决定。

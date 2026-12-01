@@ -38,7 +38,7 @@ type Site struct {
 	Models []string
 }
 
-// 两个 build 的当前桌面端版本，取自 magpie 的 SITES（WorkBuddy 5.9.3）。
+// 两个 build 的当前桌面端版本，取自 WorkBuddy 5.9.3 的 SITES。
 const (
 	siteApp    = "5.9.3"
 	siteCLIVer = "2.165.0"
@@ -213,7 +213,7 @@ type ModelEntry struct {
 
 // fallbackFree 是内置目录里已知不耗积分的模型（config 读不到时的兜底）。
 // 只放明确免费、且不是「夜间限免」的模型；Hy4 preview 只在 23:00–8:00 免费，
-// 不算免费（与 magpie 的 priceOf 一致）。
+// 不算免费。
 var fallbackFree = map[string]bool{
 	"deepseek-v4.1-flash": true,
 }

@@ -1056,7 +1056,7 @@ func (e *Engine) chatLoop(ctx context.Context, req model.ChatRequest, sink model
 	if conv := engine.ConversationID(ctx); conv != "" {
 		cReq.ConversationID = uuid.NewSHA1(uuid.NameSpaceOID, []byte("web2api:"+conv)).String()
 	}
-	// 带默认推理档位（与 magpie 一致）：max_tokens ≤ 1024 的短答不思考
+	// 带默认推理档位：max_tokens ≤ 1024 的短答不思考
 	// （否则预算全花在推理上、正文空），其余按模型的 config 默认档位下发。
 	if cReq.ReasoningEffort == "" && (cReq.MaxTokens == 0 || cReq.MaxTokens > 1024) {
 		cReq.ReasoningEffort = e.modelDefaultEffort(req.Model)

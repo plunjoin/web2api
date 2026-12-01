@@ -10,7 +10,6 @@ import (
 )
 
 // TestBuildWindowsSplitsPlanAndExtra 用真实额度形状验证三窗口拆分。
-// 数据取自本机 magpie 的 quotas.json（国服免费号：套餐 0/500，赠送 0/1700）。
 func TestBuildWindowsSplitsPlanAndExtra(t *testing.T) {
 	sum := map[string]any{
 		"CreditGroups": []any{

@@ -27,6 +27,8 @@ curl http://localhost:8800/v1/models \
 
 `available` 表示当前至少有一个可用账号；`display_name` 是展示名，`kind` 为用途分类（chat、image、video、music、speech、embedding、other），`free` 表示不计套餐积分，`rate` 为积分倍率。模型目录会在账号状态变化后刷新。
 
+目录只返回模型 ID、用途、可用状态和计费信息，不返回视频参数能力（支持的 `mode`、`quality`、时长、画幅等）。视频参数由承接的引擎或上游校验，详见[视频任务](/api/videos)。
+
 ## 声明模型用途（kind）
 
 网关平时按模型名里的关键词猜用途：`veo` / `video` / `omni` 猜成视频，`imagen` / `image` 猜成图片，其余当对话。第三方供应商的模型名不一定带这些字样（sora、kling 之类），猜不中就会被当成对话模型——视频请求打到 `/v1/chat/completions`，而不是走 `/v1/videos`。

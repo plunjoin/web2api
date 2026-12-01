@@ -85,7 +85,7 @@
 | `tool_choice` | `auto` / `any` / `none` / `validated` 或 allowed_tools 对象 | 内部 Tools.ToolConfig.Mode 只接受 auto / none，未实现 any / validated / allowed_tools；HTTP 未映射 |
 | `speech_config` | SpeechConfig[] 或 `{speakers: SpeechConfig[]}` | 内部 SpeechConfig 支持 VoiceName / Speakers / Mode；与官方 voice / language / speaker 形状不同，尤其没有 language 字段；HTTP 未映射 |
 | `transcription_config` | 自定义词汇、语言、逐字 / 智能模式 | 内部支持 WordTimestamps / SpeakerLabels / CustomVocabulary / LanguageCodes / SmartTranscription；与官方 mode 多态结构不同；HTTP 没有音频输入或配置映射 |
-| `video_config.task` | `text_to_video` / `image_to_video` / `reference_to_video` / `edit` / `extend` | 没有此官方对象。AI Studio 视频路由当前只支持文本生成视频。Flow 另有 i2v / r2v / extend 基础型号，可用 `image_urls`；任务类型由所选模型决定 |
+| `video_config.task` | `text_to_video` / `image_to_video` / `reference_to_video` / `edit` / `extend` | 没有此官方对象。AI Studio 视频路由支持文生视频与 `data:image/...;base64,...` 首帧图生视频，不支持首尾帧 / 参考视频 / 延长；Flow 用 `mode` 与 `images` 选择文生、图生或首尾帧，`extend` 与 `video` 当前返回 `400 unsupported_parameter` |
 | `temperature`、`top_p` | number，OpenAPI 标记 deprecated | HTTP 同名字段传入 native Config 或兼容上游；某些私有 Interaction 路径不编码它们，不保证所有模型生效 |
 | `image_config.aspect_ratio`、`image_config.image_size` | 旧图像配置，deprecated | 不是这个旧对象，也不是 `response_format`。尺寸用顶层 `image_size`（`512`、`1K`、`2K`、`4K`；AI Studio 要求 K 大写，Flow 大小写均可）。Flow 还可用顶层 `aspect_ratio` 选画幅 |
 
@@ -98,11 +98,11 @@
 | text | `type: "text"`、`mime_type`（text/plain、application/json）、`schema` | 内部有 ResponseMIMEType / ResponseSchema，但 HTTP 未映射；在提示词里要求 JSON 不等同于服务端 schema 校验 |
 | image | `type: "image"`、`aspect_ratio`、`image_size`、`mime_type`、`delivery` | 不能传这个对象。尺寸用聊天顶层 `image_size`。Markdown 输出仍不能保证指定 MIME 或交付方式 |
 | audio | `type: "audio"`、`mime_type`、`sample_rate`、`bit_rate`、`delivery` | HTTP 未映射声音 / 编码 / 采样率 / 码率 / 交付方式；结果按实际 MIME 处理 |
-| video | `type: "video"`、`aspect_ratio`、`resolution`、`duration`、`delivery`、`gcs_uri` | 不能传此对象，也不能据此启用 Omni 编辑 / 延长或 GCS 输出。Omni 聊天用顶层 `resolution`（`4k` 小写 k）。视频长任务用 `POST /v1/videos` 的 `size`，并配 `seconds` |
+| video | `type: "video"`、`aspect_ratio`、`resolution`、`duration`、`delivery`、`gcs_uri` | 不能传此对象，也不能据此启用 Omni 编辑 / 延长或 GCS 输出。Omni 聊天用顶层 `resolution`（`4k` 小写 k）。视频长任务用 `POST /v1/videos` 的 `resolution` 配 `seconds`；`size` 只是部分引擎的旧回退字段 |
 
 图片完整宽高比为 `1:1`、`2:3`、`3:2`、`3:4`、`4:3`、`4:5`、`5:4`、`9:16`、`16:9`、`21:9`、`1:8`、`8:1`、`1:4`、`4:1`；尺寸为 `512`、`1K`、`2K`、`4K`，K 大写。字段枚举是协议范围，不代表每个图像模型支持全部值。图像输出 MIME 在参考中仅声明 image/jpeg，而部分指南使用 image/png，保留待确认状态。
 
-音频输出枚举为 audio/mp3、audio/ogg_opus、audio/l16、audio/wav、audio/alaw、audio/mulaw；视频输出比例为 16:9 / 9:16，分辨率为 360p / 720p / 1080p / 4k。官方 duration 是带单位的字符串，如 `"8s"`；网关视频长任务的 seconds 为整数或整数文本，如 `8` / `"8"`。
+音频输出枚举为 audio/mp3、audio/ogg_opus、audio/l16、audio/wav、audio/alaw、audio/mulaw；视频输出比例为 16:9 / 9:16，分辨率为 360p / 720p / 1080p / 4k。官方 duration 是带单位的字符串，如 `"8s"`；网关视频长任务的 `seconds` 同时接受整数、整数文本和带单位文本，如 `8` / `"8"` / `"8s"`。
 
 官方 `delivery: "inline"` 表示 Content.data 中的裸 base64，`delivery: "uri"` 表示 URI。网关 native 则把媒体包装为 `![media](data:...)` 或 URL，并写入聊天 content；客户端不能套用官方 steps 提取逻辑。
 

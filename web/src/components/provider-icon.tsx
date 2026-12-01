@@ -1,7 +1,7 @@
 import { PROVIDER_ICONS } from '@/assets/providers.gen'
 import { cn } from '@/lib/utils'
 
-// 供应商图标全部来自 magpie 的 icons 目录（已拷进 src/assets/providers）。
+// 供应商图标全部来自 icons 目录（已拷进 src/assets/providers）。
 // 图标清单由 `go run ./tools/web` 生成，构建时原样拷到 dist/assets/providers/，
 // 由 Go 服务的 /admin/assets/ 直接提供；没有图标时退回文字头像。
 const URLS: Record<string, string> = {}
