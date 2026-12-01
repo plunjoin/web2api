@@ -16,6 +16,7 @@ package engine
 import (
 	"context"
 	"io"
+	"strings"
 	"time"
 )
 
@@ -30,11 +31,20 @@ type VideoFile struct {
 }
 
 // VideoRequest 是一次长任务视频请求。
+//
+// 字段都是供应商无关的：生成方式用 Mode 表达，档位用 Quality 表达，
+// 参考素材用 Images 表达。具体上游认什么模型键、什么字段名，由各引擎
+// 自己翻译。旧的 ImageURLs 仍接受，视为 role=reference 的参考图。
 type VideoRequest struct {
 	// Model 模型 ID（不带 models/ 前缀）。
 	Model string
 	// Prompt 提示词。
 	Prompt string
+	// Mode 生成方式：text_to_video（默认）/ image_to_video /
+	// first_last_frame / extend。空值由引擎按有没有参考素材自行判断。
+	Mode string
+	// Quality 生成档位：lite / fast / quality。空值用模型默认档。
+	Quality string
 	// Count 结果数量；当前上游一般只支持 1。
 	Count int
 	// AspectRatio 画幅比例，如 16:9 / 9:16 / 1:1。
@@ -47,10 +57,78 @@ type VideoRequest struct {
 	Size string
 	// AccountID 指定账号（空则由引擎自行选号）。
 	AccountID string
-	// ImageURLs 参考图（文生图/图生视频的首帧）。
+	// Images 参考素材，按 Role 区分首帧、尾帧与参考图。
+	Images []VideoImage
+	// ImageURLs 旧的参考图写法，视为 role=reference。新请求用 Images。
 	ImageURLs []string
-	// RecoverWAARuntime 由 AI Studio 原生模式的 WAA 插件使用，其它引擎忽略。
-	RecoverWAARuntime func(context.Context, string, error) (bool, error)
+	// Video 续写（extend）的源视频，URL 或 data URI。
+	Video string
+	// NegativePrompt 负面提示词。
+	NegativePrompt string
+	// Seed 随机种子；0 表示不指定。
+	Seed int64
+	// Audio 是否生成配套音频；nil 表示用模型默认。
+	Audio *bool
+	// Extra 供应商专有参数的透传，引擎不认识的键原样忽略。
+	Extra map[string]any
+}
+
+// VideoImage 是视频请求里的一张参考素材。
+type VideoImage struct {
+	// URL 图片地址，http(s) 或 data URI。
+	URL string
+	// Role 用途：first_frame / last_frame / reference。空值视为 reference。
+	Role string
+}
+
+// 参考素材的用途。
+const (
+	VideoRoleFirstFrame = "first_frame"
+	VideoRoleLastFrame  = "last_frame"
+	VideoRoleReference  = "reference"
+)
+
+// 视频生成方式。
+const (
+	VideoModeTextToVideo    = "text_to_video"
+	VideoModeImageToVideo   = "image_to_video"
+	VideoModeFirstLastFrame = "first_last_frame"
+	VideoModeExtend         = "extend"
+)
+
+// ReferenceImages 汇总参考素材的地址：Images 在前，旧的 ImageURLs 在后。
+func (r VideoRequest) ReferenceImages() []string {
+	refs := make([]string, 0, len(r.Images)+len(r.ImageURLs))
+	for _, image := range r.Images {
+		if url := strings.TrimSpace(image.URL); url != "" {
+			refs = append(refs, url)
+		}
+	}
+	for _, url := range r.ImageURLs {
+		if url = strings.TrimSpace(url); url != "" {
+			refs = append(refs, url)
+		}
+	}
+	return refs
+}
+
+// ImagesByRole 按用途取出参考素材地址。role 为空时返回全部。
+func (r VideoRequest) ImagesByRole(role string) []string {
+	var refs []string
+	for _, image := range r.Images {
+		url := strings.TrimSpace(image.URL)
+		if url == "" {
+			continue
+		}
+		got := strings.TrimSpace(image.Role)
+		if got == "" {
+			got = VideoRoleReference
+		}
+		if role == "" || got == role {
+			refs = append(refs, url)
+		}
+	}
+	return refs
 }
 
 // VideoOperation 是一次长任务视频的状态快照。
@@ -67,8 +145,20 @@ type VideoOperation struct {
 	Seconds string
 	// Size 输出尺寸文案。
 	Size string
+	// Progress 完成进度，0 到 100；上游没给时为 0。
+	Progress int
+	// Error 任务失败时的原因；Done 且 File 为空时才有意义。
+	Error *VideoError
 	// CreatedAt 任务创建时间。
 	CreatedAt time.Time
+}
+
+// VideoError 是视频任务失败的原因。
+type VideoError struct {
+	// Code 机器可读的错误码，如 content_policy / quota_exceeded。
+	Code string
+	// Message 面向人的说明。
+	Message string
 }
 
 // MediaStream 是下载得到的媒体流。
@@ -97,4 +187,32 @@ type VideoEngine interface {
 	PollVideo(ctx context.Context, operationID string) (VideoOperation, error)
 	// FetchVideoFile 下载成品文件。
 	FetchVideoFile(ctx context.Context, fileID string) (MediaStream, error)
+	// VideoCapabilities 声明模型接受的参数。model 为空时返回引擎的整体能力。
+	// 不认识的模型返回零值，调用方据此判断该引擎接不了。
+	VideoCapabilities(model string) VideoCapabilities
+}
+
+// VideoCapabilities 是一个视频模型接受的参数范围，全部供应商无关。
+// 空切片表示该项不限或引擎没有声明；网关与文档据此告诉调用方可选值，
+// 不需要知道背后是哪一家供应商。
+type VideoCapabilities struct {
+	// Modes 支持的生成方式：text_to_video / image_to_video /
+	// first_last_frame / extend。
+	Modes []string
+	// Qualities 支持的档位：lite / fast / quality。
+	Qualities []string
+	// Seconds 支持的时长（秒）。
+	Seconds []int
+	// AspectRatios 支持的画幅：16:9 / 9:16 / 1:1。
+	AspectRatios []string
+	// Resolutions 支持的分辨率：360p / 720p / 1080p / 4k。
+	Resolutions []string
+	// MaxImages 参考图数量上限，0 表示不接受参考图。
+	MaxImages int
+	// SupportsAudio 是否能生成配套音频。
+	SupportsAudio bool
+	// SupportsSeed 是否接受随机种子。
+	SupportsSeed bool
+	// SupportsNegativePrompt 是否接受负面提示词。
+	SupportsNegativePrompt bool
 }

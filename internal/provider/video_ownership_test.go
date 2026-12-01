@@ -41,6 +41,11 @@ func (v *owningVideoEngine) FetchVideoFile(_ context.Context, fileID string) (en
 	return engine.MediaStream{Name: fileID, MIME: "video/mp4"}, nil
 }
 
+// VideoCapabilities 测试桩没有参数约束，返回零值。
+func (v *owningVideoEngine) VideoCapabilities(string) engine.VideoCapabilities {
+	return engine.VideoCapabilities{}
+}
+
 // 提交之后，轮询与下载都必须回到提交任务的那家引擎。
 // 靠「挨个引擎去试」定位归属时，别的引擎的报错会盖掉真实原因。
 func TestVideoOwnershipRoutesPollAndDownloadToSubmitter(t *testing.T) {

@@ -33,6 +33,7 @@ type videoOperation struct {
 // videoBindingMeta 是 videoOperation 的落库形式。
 type videoBindingMeta struct {
 	BaseURL string `json:"base_url,omitempty"`
+	ModelID string `json:"model,omitempty"`
 }
 
 // SubmitVideo 实现 engine.VideoEngine。
@@ -56,7 +57,7 @@ func (e *Engine) SubmitVideo(ctx context.Context, request engine.VideoRequest) (
 		DurationSeconds: request.DurationSeconds,
 		Resolution:      request.Resolution,
 		Size:            request.Size,
-		ImageURLs:       request.ImageURLs,
+		ImageURLs:       request.ReferenceImages(),
 	})
 	if err != nil {
 		return engine.VideoOperation{}, err
@@ -94,7 +95,7 @@ func (e *Engine) PollVideo(ctx context.Context, operationID string) (engine.Vide
 	if err != nil {
 		return engine.VideoOperation{}, err
 	}
-	op, err := up.PollVideo(ctx, operationID)
+	op, err := up.PollVideoForModel(ctx, operationID, binding.ModelID)
 	if err != nil {
 		return engine.VideoOperation{}, err
 	}
@@ -113,11 +114,11 @@ func (e *Engine) PollVideo(ctx context.Context, operationID string) (engine.Vide
 
 // FetchVideoFile 实现 engine.VideoEngine。
 func (e *Engine) FetchVideoFile(ctx context.Context, fileID string) (engine.MediaStream, error) {
-	_, up, err := e.videoUpstream(fileID)
+	binding, up, err := e.videoUpstream(fileID)
 	if err != nil {
 		return engine.MediaStream{}, err
 	}
-	return up.FetchVideoFile(ctx, fileID)
+	return up.FetchVideoFileForModel(ctx, fileID, binding.ModelID)
 }
 
 // videoUpstream 按任务/文件 ID 找回当初提交任务的上游客户端。
@@ -164,7 +165,7 @@ func (e *Engine) persistVideoBinding(operationID string, binding videoOperation)
 	if e.st == nil {
 		return
 	}
-	meta, err := json.Marshal(videoBindingMeta{BaseURL: binding.BaseURL})
+	meta, err := json.Marshal(videoBindingMeta{BaseURL: binding.BaseURL, ModelID: binding.ModelID})
 	if err != nil {
 		return
 	}
@@ -182,7 +183,7 @@ func (e *Engine) persistVideoFileBinding(fileID string, binding videoOperation) 
 	if e.st == nil || strings.TrimSpace(fileID) == "" {
 		return
 	}
-	meta, err := json.Marshal(videoBindingMeta{BaseURL: binding.BaseURL})
+	meta, err := json.Marshal(videoBindingMeta{BaseURL: binding.BaseURL, ModelID: binding.ModelID})
 	if err != nil {
 		return
 	}
@@ -218,9 +219,13 @@ func (e *Engine) RestoreVideoBindings() {
 				continue
 			}
 		}
+		modelID := meta.ModelID
+		if modelID == "" {
+			modelID = rec.Model
+		}
 		binding := videoOperation{
 			AccountID: rec.AccountID,
-			ModelID:   rec.Model,
+			ModelID:   modelID,
 			BaseURL:   meta.BaseURL,
 		}
 		e.videoOperations[rec.OperationID] = binding
@@ -228,6 +233,12 @@ func (e *Engine) RestoreVideoBindings() {
 			e.videoOperations[rec.FileID] = binding
 		}
 	}
+}
+
+// VideoCapabilities 实现 engine.VideoEngine。第三方供应商的参数范围
+// 各家不同且网关看不到，这里不声明限制，由上游自己校验并回错误。
+func (e *Engine) VideoCapabilities(model string) engine.VideoCapabilities {
+	return engine.VideoCapabilities{}
 }
 
 // videoOperations 绑定表：任务/文件 ID → 当初提交任务的账号。

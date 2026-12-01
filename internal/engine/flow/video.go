@@ -49,7 +49,7 @@ func (e *Engine) submitVideo(ctx context.Context, account *flowAccount, boot Boo
 		return parseVideoOperationID(payload), nil
 
 	case "i2v":
-		mediaIDs, err := e.uploadReferenceImages(ctx, account, boot, cookies, token, request.ImageURLs)
+		mediaIDs, err := e.uploadReferenceImages(ctx, account, boot, cookies, token, request.ReferenceImages())
 		if err != nil {
 			return "", err
 		}
@@ -80,7 +80,7 @@ func (e *Engine) submitVideo(ctx context.Context, account *flowAccount, boot Boo
 		return "", fmt.Errorf("flow: %s 需要 1 或 2 张参考图，当前 %d 张", item.ID, len(mediaIDs))
 
 	case "r2v":
-		mediaIDs, err := e.uploadReferenceImages(ctx, account, boot, cookies, token, request.ImageURLs)
+		mediaIDs, err := e.uploadReferenceImages(ctx, account, boot, cookies, token, request.ReferenceImages())
 		if err != nil {
 			return "", err
 		}
@@ -93,7 +93,7 @@ func (e *Engine) submitVideo(ctx context.Context, account *flowAccount, boot Boo
 		return parseVideoOperationID(payload), nil
 
 	case "omni":
-		mediaIDs, err := e.uploadReferenceImages(ctx, account, boot, cookies, token, request.ImageURLs)
+		mediaIDs, err := e.uploadReferenceImages(ctx, account, boot, cookies, token, request.ReferenceImages())
 		if err != nil {
 			return "", err
 		}
@@ -231,19 +231,37 @@ func decodeImageReference(ctx context.Context, account *flowAccount, ref string)
 }
 
 // parseVideoOperationID 从提交响应里取 operation ID。
+//
+// Flow 的提交响应是位置数组，ID 在记录的第 0 槽，但外层包装层数不固定：
+// omni 的响应会把记录多包一层，只看最浅一层就会漏掉，报「没有 operation ID」。
+// 这里整棵 JSON 都走一遍，取最先出现的记录头。
 func parseVideoOperationID(payload json.RawMessage) string {
-	var root []json.RawMessage
+	var root any
 	if json.Unmarshal(payload, &root) != nil {
 		return ""
 	}
-	for _, raw := range root {
-		var record []json.RawMessage
-		if json.Unmarshal(raw, &record) != nil || len(record) == 0 {
-			continue
+	return firstVideoRecordID(root)
+}
+
+// firstVideoRecordID 深度优先找第一条记录的第 0 槽。
+// 记录的形状是 [id, ...]，id 是非空字符串；更深层的记录优先于当前层。
+func firstVideoRecordID(value any) string {
+	switch item := value.(type) {
+	case []any:
+		for _, child := range item {
+			if id := firstVideoRecordID(child); id != "" {
+				return id
+			}
 		}
-		var id string
-		if json.Unmarshal(record[0], &id) == nil && strings.TrimSpace(id) != "" {
-			return strings.TrimSpace(id)
+		if len(item) == 0 {
+			return ""
+		}
+		return flowString(item[0])
+	case map[string]any:
+		for _, child := range item {
+			if id := firstVideoRecordID(child); id != "" {
+				return id
+			}
 		}
 	}
 	return ""

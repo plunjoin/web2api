@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -2434,16 +2435,32 @@ func (m *Manager) aistudioVideoEngine() (engine.VideoEngine, error) {
 type nativeVideoEngine struct{ native *aistudio.NativeEngine }
 
 func (a *nativeVideoEngine) SubmitVideo(ctx context.Context, request engine.VideoRequest) (engine.VideoOperation, error) {
+	startImage, err := aistudioStartImage(request)
+	if err != nil {
+		return engine.VideoOperation{}, err
+	}
 	operation, err := a.native.GenerateVideo(ctx, aistudio.VideoRequest{
 		Model: request.Model, Prompt: request.Prompt, Count: request.Count,
 		AspectRatio: request.AspectRatio, DurationSeconds: request.DurationSeconds,
 		Resolution: request.Resolution, Size: request.Size, AccountID: request.AccountID,
-		RecoverWAARuntime: request.RecoverWAARuntime,
+		StartImage: startImage,
 	})
 	if err != nil {
 		return engine.VideoOperation{}, err
 	}
 	return convertVideoOperation(operation), nil
+}
+
+// VideoCapabilities 实现 engine.VideoEngine。AI Studio 的视频模型参数随
+// 实时目录变化，静态声明只给最常见的取值，精确校验在提交时按目录做。
+func (a *nativeVideoEngine) VideoCapabilities(model string) engine.VideoCapabilities {
+	return engine.VideoCapabilities{
+		Modes:        []string{engine.VideoModeTextToVideo, engine.VideoModeImageToVideo},
+		Seconds:      []int{4, 6, 8},
+		AspectRatios: []string{"16:9", "9:16"},
+		Resolutions:  []string{"720p", "1080p", "4k"},
+		MaxImages:    1,
+	}
 }
 
 func (a *nativeVideoEngine) PollVideo(ctx context.Context, operationID string) (engine.VideoOperation, error) {
@@ -2460,6 +2477,52 @@ func (a *nativeVideoEngine) FetchVideoFile(ctx context.Context, fileID string) (
 		return engine.MediaStream{}, err
 	}
 	return engine.MediaStream{Body: media.Body, MIME: media.MIME, Name: media.Name, Size: media.Size}, nil
+}
+
+// aistudioStartImage 把通用参考素材翻译成 AI Studio 的起始帧。
+// 只认首帧（role=first_frame，或只有一张参考素材时的这一张）；
+// 其余素材 AI Studio 的视频协议用不上。首帧必须是 data URI，
+// 不能把不支持的地址静默降级成纯文本视频。
+func aistudioStartImage(request engine.VideoRequest) (*aistudio.VideoImage, error) {
+	refs := request.ImagesByRole(engine.VideoRoleFirstFrame)
+	if len(refs) == 0 {
+		if all := request.ReferenceImages(); len(all) == 1 {
+			refs = all
+		}
+	}
+	if len(refs) == 0 {
+		return nil, nil
+	}
+	mime, data, ok := decodeVideoDataURI(refs[0])
+	if !ok {
+		lower := strings.ToLower(strings.TrimSpace(refs[0]))
+		if strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://") {
+			return nil, engine.InvalidRequest("AI Studio 视频首帧暂不支持 HTTP(S) 图片地址，请改用 data:image/...;base64,... 内联图片")
+		}
+		return nil, engine.InvalidRequest("AI Studio 视频首帧不是有效的 data:image/...;base64,... 图片")
+	}
+	return &aistudio.VideoImage{InlineData: &aistudio.Blob{MIME: mime, Data: data}}, nil
+}
+
+// decodeVideoDataURI 解析 data:image/...;base64,.... 形式的内联图片。
+func decodeVideoDataURI(ref string) (string, []byte, bool) {
+	ref = strings.TrimSpace(ref)
+	if !strings.HasPrefix(ref, "data:") {
+		return "", nil, false
+	}
+	header, encoded, ok := strings.Cut(ref[len("data:"):], ",")
+	if !ok {
+		return "", nil, false
+	}
+	mime, params, _ := strings.Cut(header, ";")
+	if !strings.HasPrefix(mime, "image/") || !strings.Contains(params, "base64") {
+		return "", nil, false
+	}
+	data, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil || len(data) == 0 {
+		return "", nil, false
+	}
+	return mime, data, true
 }
 
 func convertVideoOperation(operation aistudio.VideoOperation) engine.VideoOperation {

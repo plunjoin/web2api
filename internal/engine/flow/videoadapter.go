@@ -297,4 +297,119 @@ func mediaIDFilename(mediaID string) string {
 	return base
 }
 
+// VideoCapabilities 实现 engine.VideoEngine。
+// 参数范围从目录推导：veo-3.1 有三个档位和三种生成方式，omni 没有档位、
+// 时长能到 15 秒。model 为空时返回引擎的整体能力。
+func (e *Engine) VideoCapabilities(model string) engine.VideoCapabilities {
+	model = strings.TrimSpace(model)
+	if model != "" {
+		if _, ok := findVideoModel(model); !ok {
+			return engine.VideoCapabilities{}
+		}
+	}
+	caps := engine.VideoCapabilities{
+		AspectRatios: []string{"16:9", "9:16"},
+		Resolutions:  []string{"720p", "1080p"},
+	}
+	for _, id := range listedVideoModelIDs {
+		if model != "" && videoFamilyID(id) != videoFamilyID(model) {
+			continue
+		}
+		mergeVideoCapabilities(&caps, videoFamilyCapabilities(id))
+	}
+	return caps
+}
+
+// videoFamilyCapabilities 汇总一个家族在目录里实际声明过的参数。
+func videoFamilyCapabilities(family string) engine.VideoCapabilities {
+	caps := engine.VideoCapabilities{}
+	seenSeconds := map[int]bool{}
+	seenModes := map[string]bool{}
+	seenQualities := map[string]bool{}
+	for _, item := range videoModels {
+		if videoFamilyID(item.ID) != family {
+			continue
+		}
+		if seconds, ok := videoDurationFromID(item.ID); ok && !seenSeconds[seconds] {
+			seenSeconds[seconds] = true
+			caps.Seconds = append(caps.Seconds, seconds)
+		}
+		if item.ReferenceDuration > 0 && !seenSeconds[item.ReferenceDuration] {
+			seenSeconds[item.ReferenceDuration] = true
+			caps.Seconds = append(caps.Seconds, item.ReferenceDuration)
+		}
+		mode := videoModeForType(item.VideoType)
+		if mode != "" {
+			if !seenModes[mode] {
+				seenModes[mode] = true
+				caps.Modes = append(caps.Modes, mode)
+			}
+			if item.VideoType == "i2v" && !seenModes[engine.VideoModeFirstLastFrame] {
+				seenModes[engine.VideoModeFirstLastFrame] = true
+				caps.Modes = append(caps.Modes, engine.VideoModeFirstLastFrame)
+			}
+		}
+		if tier := videoTierFromID(item.ID); tier != "" && !seenQualities[tier] {
+			seenQualities[tier] = true
+			caps.Qualities = append(caps.Qualities, tier)
+		}
+		// r2v 只通过旧 ID 可达，公开 mode 里没有对应项；它的 3 张上限不能
+		// 算进图生视频能力，否则会对外宣称支持 3 张首尾帧。
+		if mode != "" && item.MaxImages > caps.MaxImages {
+			caps.MaxImages = item.MaxImages
+		}
+	}
+	return caps
+}
+
+// videoModeForType 把目录里的生成模式翻译成对外的 mode。
+// r2v 没有对应的通用 mode，只通过旧 ID 可达，不对外声明。
+func videoModeForType(videoType string) string {
+	switch videoType {
+	case "t2v", "omni", "":
+		return engine.VideoModeTextToVideo
+	case "i2v":
+		return engine.VideoModeImageToVideo
+	}
+	return ""
+}
+
+// mergeVideoCapabilities 把 src 里有而 dst 没有的取值补进去。
+func mergeVideoCapabilities(dst *engine.VideoCapabilities, src engine.VideoCapabilities) {
+	dst.Modes = appendUnique(dst.Modes, src.Modes)
+	dst.Qualities = appendUnique(dst.Qualities, src.Qualities)
+	dst.Seconds = appendUniqueInts(dst.Seconds, src.Seconds)
+	if src.MaxImages > dst.MaxImages {
+		dst.MaxImages = src.MaxImages
+	}
+}
+
+func appendUnique(dst, src []string) []string {
+	seen := map[string]bool{}
+	for _, item := range dst {
+		seen[item] = true
+	}
+	for _, item := range src {
+		if !seen[item] {
+			seen[item] = true
+			dst = append(dst, item)
+		}
+	}
+	return dst
+}
+
+func appendUniqueInts(dst, src []int) []int {
+	seen := map[int]bool{}
+	for _, item := range dst {
+		seen[item] = true
+	}
+	for _, item := range src {
+		if !seen[item] {
+			seen[item] = true
+			dst = append(dst, item)
+		}
+	}
+	return dst
+}
+
 var _ engine.VideoEngine = (*Engine)(nil)

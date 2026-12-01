@@ -8,9 +8,23 @@ import (
 )
 
 func TestParseVideoOperationID(t *testing.T) {
-	payload := json.RawMessage(`[["op-123","project-1","media-1"],["op-456"]]`)
-	if got := parseVideoOperationID(payload); got != "op-123" {
-		t.Fatalf("parseVideoOperationID() = %q, want op-123", got)
+	cases := []struct {
+		name    string
+		payload string
+		want    string
+	}{
+		{name: "shallow records", payload: `[["op-123","project-1","media-1"],["op-456"]]`, want: "op-123"},
+		// omni 的提交响应把记录多包一层，只看最浅一层会报「没有 operation ID」。
+		{name: "extra wrapped record", payload: `[[["op-789","project-2","media-2"]]]`, want: "op-789"},
+		{name: "wrapped in object slot", payload: `{"result":[[null,[["op-321","project-3"]]]]}`, want: "op-321"},
+		{name: "no record", payload: `[null,{"status":"ok"}]`, want: ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := parseVideoOperationID(json.RawMessage(tc.payload)); got != tc.want {
+				t.Fatalf("parseVideoOperationID() = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }
 

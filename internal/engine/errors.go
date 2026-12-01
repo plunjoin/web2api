@@ -261,3 +261,14 @@ func emptyStatusList(v any) bool {
 		return false
 	}
 }
+
+// ErrInvalidRequest 表示请求参数在发给上游之前就确定无效：缺必填项、
+// 不支持的生成方式、档位或画幅。网关据此返回 400，调用方不该重试。
+// 各引擎的参数校验错误都应能 errors.Is 回这个哨兵，网关不认识任何
+// 具体引擎的错误类型。
+var ErrInvalidRequest = errors.New("请求参数无效")
+
+// InvalidRequest 用具体原因包装 ErrInvalidRequest。
+func InvalidRequest(detail string) error {
+	return fmt.Errorf("%w: %s", ErrInvalidRequest, strings.TrimSpace(detail))
+}

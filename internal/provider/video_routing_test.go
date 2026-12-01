@@ -32,6 +32,11 @@ func (v *videoStubEngine) FetchVideoFile(context.Context, string) (engine.MediaS
 	return engine.MediaStream{}, nil
 }
 
+// VideoCapabilities 测试桩没有参数约束，返回零值。
+func (v *videoStubEngine) VideoCapabilities(string) engine.VideoCapabilities {
+	return engine.VideoCapabilities{}
+}
+
 // /v1/videos 和对话同一套选路：目录里有这个 ID、并且真能提交视频的供应商先试，
 // 提交失败再换下一家。零账号的 AI Studio 不参与。
 func TestGenerateVideoFollowsCatalogOrderAndFailovers(t *testing.T) {

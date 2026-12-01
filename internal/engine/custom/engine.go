@@ -139,6 +139,9 @@ func (e *Engine) buildUpstream(creds Credentials) (*upstream.OpenAI, error) {
 
 func staticModelDisplayName(id string) string {
 	name := strings.TrimPrefix(id, "models/")
+	if display, ok := staticModelDisplayNames[name]; ok {
+		return display
+	}
 	parts := strings.Split(name, "-")
 	for i, p := range parts {
 		if p != "" {
@@ -146,6 +149,50 @@ func staticModelDisplayName(id string) string {
 		}
 	}
 	return strings.Join(parts, " ")
+}
+
+// staticModelDisplayNames 保留厂商在控制台使用的Media模型显示名；
+// 手填 models 时，这些名字也能原样出现在管理台与 /v1/models 里。
+var staticModelDisplayNames = map[string]string{
+	"image-01":                   "MiniMax Image-01",
+	"image-01-live":              "MiniMax Image-01 Live",
+	"MiniMax-H3-Image":           "MiniMax H3 Image",
+	"MiniMax-H3-Image-Highspeed": "MiniMax H3 Image Highspeed",
+	"MiniMax-H3":                 "MiniMax H3",
+	"MiniMax-H3-Highspeed":       "MiniMax H3 Highspeed",
+	"MiniMax-H3-Lite":            "MiniMax H3 Lite",
+	"MiniMax-H3-Max":             "MiniMax H3 Max",
+}
+
+// mergeFetchedModels 把上游 /v1/models 的目录与手填 models 合并：
+// 上游模型优先，手填模型补齐上游未列出的媒体/专用模型（如 MiniMax H3）。
+func mergeFetchedModels(fetched, static []model.ModelInfo, engineName string, available bool) []model.ModelInfo {
+	out := make([]model.ModelInfo, 0, len(fetched)+len(static))
+	seen := map[string]bool{}
+	for _, m := range fetched {
+		id := strings.TrimSpace(m.ID)
+		if id == "" || seen[strings.ToLower(id)] {
+			continue
+		}
+		seen[strings.ToLower(id)] = true
+		m.Engine = engineName
+		if m.Kind == "" {
+			m.Kind = model.ClassifyKind(m.ID, m.DisplayName, nil)
+		}
+		m.Available = available
+		out = append(out, m)
+	}
+	for _, m := range static {
+		id := strings.TrimSpace(m.ID)
+		if id == "" || seen[strings.ToLower(id)] {
+			continue
+		}
+		seen[strings.ToLower(id)] = true
+		m.Engine = engineName
+		m.Available = available
+		out = append(out, m)
+	}
+	return out
 }
 
 func staticModels(ids []string, engineName string, available bool) []model.ModelInfo {
@@ -211,15 +258,7 @@ func (e *Engine) refreshAccount(ctx context.Context, acc *customAccount) {
 	fetched := up.RefreshModels(probeCtx)
 	acc.mu.Lock()
 	if len(fetched) > 0 {
-		out := make([]model.ModelInfo, 0, len(fetched))
-		for _, m := range fetched {
-			m.Engine = e.name
-			if m.Kind == "" {
-				m.Kind = model.ClassifyKind(m.ID, m.DisplayName, nil)
-			}
-			m.Available = acc.enabled
-			out = append(out, m)
-		}
+		out := mergeFetchedModels(fetched, staticModels(static, e.name, acc.enabled), e.name, acc.enabled)
 		acc.models = out
 		acc.ready = true
 		acc.lastErr = ""
@@ -455,15 +494,8 @@ func (e *Engine) RefreshProviderCatalog(ctx context.Context, provider string) ([
 		}
 		fetched++
 		acc.mu.Lock()
-		out := make([]model.ModelInfo, 0, len(got))
-		for _, m := range got {
-			m.Engine = catalogKey(base)
-			if m.Kind == "" {
-				m.Kind = model.ClassifyKind(m.ID, m.DisplayName, nil)
-			}
-			m.Available = acc.enabled
-			out = append(out, m)
-		}
+		static := append([]string{}, acc.creds.Models...)
+		out := mergeFetchedModels(got, staticModels(static, catalogKey(base), acc.enabled), catalogKey(base), acc.enabled)
 		acc.models = out
 		acc.ready = true
 		acc.lastErr = ""
