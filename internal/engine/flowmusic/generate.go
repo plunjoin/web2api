@@ -1,0 +1,670 @@
+package flowmusic
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+
+	"web2api/internal/engine"
+	"web2api/internal/model"
+)
+
+// publicClipBase 成品音频的公开存储前缀（无签名、下载不需要 Authorization）。
+// 仅在 /__api/clips 没给 audio_url 时用来兜底拼地址。
+const publicClipBase = "https://storage.googleapis.com/producer-app-public/clips/"
+
+// Clip 是对外返回的一首歌（data[] 的一项）。
+type Clip struct {
+	Index       int     `json:"index"`
+	Variant     string  `json:"variant"`
+	ClipID      string  `json:"clip_id"`
+	OperationID string  `json:"operation_id,omitempty"`
+	Title       string  `json:"title,omitempty"`
+	URL         string  `json:"url"`
+	MIMEType    string  `json:"mime_type"`
+	AudioURL    string  `json:"audio_url"`
+	WavURL      string  `json:"wav_url,omitempty"`
+	ImageURL    string  `json:"image_url,omitempty"`
+	Duration    float64 `json:"duration,omitempty"`
+	Lyrics      string  `json:"lyrics,omitempty"`
+	// Text 与现有 /v1/music/generations 的 data[].text 对齐（歌词文本）。
+	Text      string `json:"text,omitempty"`
+	HasVocals *bool  `json:"has_vocals,omitempty"`
+	CreatedAt string `json:"created_at,omitempty"`
+}
+
+// Result 一次生成的结果。
+type Result struct {
+	Clips         []Clip
+	SelectedModel string
+	ABTestID      string
+	SoundPrompt   string
+	LyricsText    string
+	Warnings      []string
+}
+
+func (r *Result) markdown() string {
+	var b strings.Builder
+	for _, c := range r.Clips {
+		title := c.Title
+		if title == "" {
+			title = "Flow Music"
+		}
+		fmt.Fprintf(&b, "![%s（版本 %s）](%s)\n", title, strings.ToUpper(c.Variant), c.AudioURL)
+	}
+	for _, w := range r.Warnings {
+		b.WriteString("\n> " + w)
+	}
+	return strings.TrimSpace(b.String())
+}
+
+// Generate 生成一首歌（上游 A/B 两个版本都返回）。
+func (e *Engine) Generate(ctx context.Context, req MusicRequest) (*Result, error) {
+	selected, ok := e.selectedModel(req.Model)
+	if !ok {
+		return nil, engine.NewModelNotFound(req.Model, "flowmusic 目录里没有该模型")
+	}
+	if !e.Ready() {
+		return nil, engine.UnavailableError(e)
+	}
+	ctx, cancel := context.WithTimeout(ctx, e.timeout)
+	defer cancel()
+
+	var lastErr error
+	for _, acc := range e.candidates(ctx) {
+		res, started, err := e.generateWith(ctx, acc, req, selected)
+		if err == nil {
+			engine.NoteServedAccount(ctx, acc.id)
+			go e.refreshCredits(context.Background(), acc)
+			return res, nil
+		}
+		lastErr = err
+		if ctx.Err() != nil {
+			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				return nil, &Error{Kind: kindTimeout, Message: fmt.Sprintf("生成超过 %s 仍未完成", e.timeout)}
+			}
+			return nil, ctx.Err()
+		}
+		switch {
+		case isKind(err, kindAuth):
+			e.markCooldown(acc, "凭据失效", 10*time.Minute)
+		case isKind(err, kindRateLimit):
+			e.markCooldown(acc, "上游限流", 5*time.Minute)
+		case isKind(err, kindQuota):
+			e.markCooldown(acc, "积分不足", 30*time.Minute)
+		case isKind(err, kindCloudflare):
+			e.markCooldown(acc, "Cloudflare 拦截", 2*time.Minute)
+		}
+		// 任务已在上游创建（可能已扣积分）时不换号重试，避免一次请求生成多份。
+		if started {
+			return nil, err
+		}
+		if engine.IsModelNotFound(err) || errors.Is(err, engine.ErrInvalidRequest) {
+			return nil, err
+		}
+	}
+	if lastErr == nil {
+		return nil, engine.UnavailableError(e)
+	}
+	return nil, lastErr
+}
+
+// generateWith 用指定账号跑完整流程。started=true 表示上游已经接单（拿到过 job_id）。
+func (e *Engine) generateWith(ctx context.Context, acc *account, req MusicRequest, selected string) (*Result, bool, error) {
+	e.maybeRefreshCatalog(ctx, acc)
+	res := &Result{SelectedModel: selected, SoundPrompt: req.soundPrompt(), LyricsText: req.lyricsText()}
+	res.Warnings = append(res.Warnings, req.Warnings...)
+
+	convID, err := e.conversation(ctx, acc)
+	if err != nil {
+		return nil, false, err
+	}
+	started := false
+	var sr *songResult
+	for attempt := 0; attempt < 2; attempt++ {
+		body := req.toolCallBody(convID, uuid.NewString(), selected)
+		var created struct {
+			JobID          string `json:"job_id"`
+			ConversationID string `json:"conversation_id"`
+		}
+		if err := e.getJSON(ctx, acc, http.MethodPost, "/__api/producer/tool-call", body, &created); err != nil {
+			return nil, started, err
+		}
+		if created.JobID == "" {
+			return nil, started, &Error{Kind: kindUpstream, Message: "tool-call 响应缺少 job_id"}
+		}
+		started = true
+		sr, err = e.streamJob(ctx, acc, created.JobID)
+		if err == nil {
+			break
+		}
+		// 上游偶发 tool_call_failure（实测单项参数都能成功、组合偶尔失败）：
+		// 换新的 tool_call_id 自动重试一次。
+		if isKind(err, kindToolCallFailure) && attempt == 0 {
+			res.Warnings = append(res.Warnings, "上游首次返回 tool_call_failure，已自动重试一次")
+			continue
+		}
+		return nil, started, err
+	}
+	res.ABTestID = sr.ABTestID
+
+	versions := sr.versions()
+	if len(versions) == 0 {
+		return nil, started, &Error{Kind: kindUpstream, Message: "生成结果里没有 operation_id / clip_id"}
+	}
+	clips, warnings, err := e.collectClips(ctx, acc, sr, versions)
+	res.Warnings = append(res.Warnings, warnings...)
+	if err != nil {
+		return nil, started, err
+	}
+	res.Clips = clips
+	return res, started, nil
+}
+
+// conversation 取本次生成用的 Producer 会话：凭据里固定了 conversation_id 就复用，
+// 否则 POST /__api/conversation/create 新建一个（与网页端「新会话」相同）。
+// 新建接口不存在（404/405）时退回 conversation_id=null，网页端的部分工具调用也这样发。
+func (e *Engine) conversation(ctx context.Context, acc *account) (string, error) {
+	acc.mu.Lock()
+	fixed := strings.TrimSpace(acc.creds.ConversationID)
+	acc.mu.Unlock()
+	if fixed != "" {
+		return fixed, nil
+	}
+	var out struct {
+		ConversationID string `json:"conversation_id"`
+		ID             string `json:"id"`
+	}
+	err := e.getJSON(ctx, acc, http.MethodPost, "/__api/conversation/create", map[string]any{}, &out)
+	if err != nil {
+		var fe *Error
+		if errors.As(err, &fe) && (fe.Status == http.StatusNotFound || fe.Status == http.StatusMethodNotAllowed) {
+			return "", nil
+		}
+		return "", err
+	}
+	return firstNonEmpty(out.ConversationID, out.ID), nil
+}
+
+// getJSON 发请求并把 2xx 响应体解码到 out（out 为 nil 时丢弃）。
+func (e *Engine) getJSON(ctx context.Context, acc *account, method, path string, body, out any) error {
+	resp, err := e.do(ctx, acc, method, path, body, "")
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	if err != nil {
+		return err
+	}
+	if out == nil || len(strings.TrimSpace(string(raw))) == 0 {
+		return nil
+	}
+	if err := json.Unmarshal(raw, out); err != nil {
+		return &Error{Status: resp.StatusCode, Kind: kindUpstream, Message: fmt.Sprintf("%s %s 响应不是预期 JSON: %s", method, path, snippet(string(raw)))}
+	}
+	return nil
+}
+
+// streamJob 读 /__api/messages/{job}/stream 直到 final / error。
+// 连接中途断开时按最后的事件 id 续读（last_id），最多 3 次。
+func (e *Engine) streamJob(ctx context.Context, acc *account, jobID string) (*songResult, error) {
+	lastID := "0"
+	var result *songResult
+	for reconnect := 0; reconnect <= 3; reconnect++ {
+		path := "/__api/messages/" + url.PathEscape(jobID) + "/stream?last_id=" + url.QueryEscape(lastID)
+		resp, err := e.do(ctx, acc, http.MethodGet, path, nil, "text/event-stream")
+		if err != nil {
+			return nil, err
+		}
+		var streamErr *Error
+		final := false
+		_ = readSSE(resp.Body, func(ev sseEvent) bool {
+			if ev.ID != "" {
+				lastID = ev.ID
+			}
+			switch ev.Event {
+			case "message":
+				if sr := findSongResult(ev.Data); sr != nil {
+					result = sr
+				}
+			case "error":
+				var se sseError
+				_ = json.Unmarshal([]byte(ev.Data), &se)
+				streamErr = sseToError(se, ev.Data)
+				return false
+			case "final":
+				final = true
+				return false
+			}
+			return true
+		})
+		resp.Body.Close()
+		if streamErr != nil {
+			return nil, streamErr
+		}
+		if final || result != nil {
+			break
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		// 没读到 final：网络断开，续读。
+	}
+	if result == nil {
+		return nil, &Error{Kind: kindUpstream, Message: "进度流结束但没有返回 operation_id"}
+	}
+	if st := strings.ToLower(result.Status); st != "" && st != "success" && st != "complete" && st != "completed" {
+		return nil, &Error{Kind: kindUpstream, Message: "生成失败: " + firstNonEmpty(result.Message, result.Status)}
+	}
+	return result, nil
+}
+
+func sseToError(se sseError, raw string) *Error {
+	msg := firstNonEmpty(se.Message, se.RawError, snippet(raw))
+	switch strings.ToLower(se.Type) {
+	case "tool_call_failure":
+		return &Error{Kind: kindToolCallFailure, Message: msg}
+	case "moderation":
+		return &Error{Kind: kindModeration, Message: "内容被审核拦截: " + msg}
+	case "permission":
+		return &Error{Kind: kindAuth, Message: "没有权限: " + msg}
+	}
+	return &Error{Kind: kindUpstream, Message: firstNonEmpty(se.Type, "error") + ": " + msg}
+}
+
+// collectClips 把每个版本等到完成，再一次性取成品。
+func (e *Engine) collectClips(ctx context.Context, acc *account, sr *songResult, versions []version) ([]Clip, []string, error) {
+	var warnings []string
+	type outcome struct {
+		clipID string
+		err    error
+	}
+	outcomes := make([]outcome, len(versions))
+	var wg sync.WaitGroup
+	for i, v := range versions {
+		if v.OperationID == "" {
+			outcomes[i] = outcome{clipID: v.ClipID}
+			continue
+		}
+		wg.Add(1)
+		go func(i int, v version) {
+			defer wg.Done()
+			clipID, err := e.pollStatus(ctx, acc, v.OperationID)
+			if clipID == "" {
+				clipID = v.ClipID
+			}
+			outcomes[i] = outcome{clipID: clipID, err: err}
+		}(i, v)
+	}
+	wg.Wait()
+
+	var ok []version
+	var firstErr error
+	for i, v := range versions {
+		if outcomes[i].err != nil || outcomes[i].clipID == "" {
+			err := outcomes[i].err
+			if err == nil {
+				err = errors.New("完成状态里没有 clip_id")
+			}
+			if firstErr == nil {
+				firstErr = err
+			}
+			warnings = append(warnings, fmt.Sprintf("版本 %s 生成失败: %v", strings.ToUpper(v.Variant), err))
+			continue
+		}
+		v.ClipID = outcomes[i].clipID
+		ok = append(ok, v)
+	}
+	if len(ok) == 0 {
+		return nil, warnings, firstErr
+	}
+	// 上游通常给出 A/B 两个版本；只拿到一个时按 a_b_test_id / operation 反查同批次的另一首。
+	if len(versions) == 1 {
+		if extra := e.lookupSibling(ctx, acc, sr, ok[0]); extra != nil {
+			ok = append(ok, *extra)
+		} else {
+			warnings = append(warnings, "上游本次只返回了一个版本（没有 clip_id_b），仅返回 1 首")
+		}
+	}
+
+	ids := make([]string, 0, len(ok))
+	for _, v := range ok {
+		ids = append(ids, v.ClipID)
+	}
+	details, err := e.fetchClips(ctx, acc, ids)
+	if err != nil {
+		return nil, warnings, err
+	}
+	clips := make([]Clip, 0, len(ok))
+	for i, v := range ok {
+		c := buildClip(details[v.ClipID], v)
+		c.Index = i
+		if c.AudioURL == "" {
+			c.AudioURL = publicClipBase + url.PathEscape(v.ClipID) + ".m4a"
+			c.URL = c.AudioURL
+			if c.WavURL == "" {
+				c.WavURL = publicClipBase + url.PathEscape(v.ClipID) + ".wav"
+			}
+			warnings = append(warnings, fmt.Sprintf("版本 %s 的 /__api/clips 没有 audio_url，已按公开存储规则拼接地址", strings.ToUpper(v.Variant)))
+		}
+		clips = append(clips, c)
+	}
+	return clips, warnings, nil
+}
+
+// pollStatus 轮询 /__api/audio-create-song-status/{op} 直到 complete / error / flagged。
+// 完成前接口可能返回 404（网页端同样把 404 当「还没有」继续轮询）。
+func (e *Engine) pollStatus(ctx context.Context, acc *account, opID string) (string, error) {
+	path := "/__api/audio-create-song-status/" + url.PathEscape(opID)
+	for {
+		var st struct {
+			Status       string `json:"status"`
+			ClipID       string `json:"clip_id"`
+			ErrorType    string `json:"error_type"`
+			ErrorMessage string `json:"error_message"`
+		}
+		err := e.getJSON(ctx, acc, http.MethodGet, path, nil, &st)
+		var fe *Error
+		switch {
+		case err == nil:
+			status := strings.ToLower(strings.TrimSpace(st.Status))
+			switch {
+			case status == "complete" || status == "completed" || status == "success":
+				return st.ClipID, nil
+			case status == "flagged":
+				return "", &Error{Kind: kindModeration, Message: "内容被审核拦截: " + firstNonEmpty(st.ErrorMessage, st.ErrorType, "flagged")}
+			case status == "error" || status == "failed" || st.ErrorType != "":
+				return "", &Error{Kind: kindUpstream, Message: "生成失败: " + firstNonEmpty(st.ErrorMessage, st.ErrorType, status)}
+			}
+		case errors.As(err, &fe) && fe.Status == http.StatusNotFound:
+			// 还没建出来，继续等。
+		default:
+			return "", err
+		}
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case <-time.After(e.pollInterval):
+		}
+	}
+}
+
+// clipJSON /__api/clips 返回的单首歌（只取用到的字段，其余字段形态宽松解析）。
+type clipJSON struct {
+	ID        string          `json:"id"`
+	OpID      string          `json:"op_id"`
+	Title     string          `json:"title"`
+	Duration  json.RawMessage `json:"duration"`
+	Lyrics    json.RawMessage `json:"lyrics"`
+	HasVocals *bool           `json:"has_vocals"`
+	AudioURL  string          `json:"audio_url"`
+	WavURL    string          `json:"wav_url"`
+	ImageURL  string          `json:"image_url"`
+	CreatedAt string          `json:"created_at"`
+	Operation struct {
+		ABTestID string `json:"a_b_test_id"`
+	} `json:"operation"`
+}
+
+func buildClip(c clipJSON, v version) Clip {
+	lyrics := lyricsValue(c.Lyrics)
+	out := Clip{
+		Variant:     v.Variant,
+		ClipID:      firstNonEmpty(c.ID, v.ClipID),
+		OperationID: firstNonEmpty(v.OperationID, c.OpID),
+		Title:       c.Title,
+		AudioURL:    c.AudioURL,
+		URL:         c.AudioURL,
+		MIMEType:    "audio/mp4",
+		WavURL:      c.WavURL,
+		ImageURL:    c.ImageURL,
+		Duration:    durationValue(c.Duration),
+		Lyrics:      lyrics,
+		Text:        lyrics,
+		HasVocals:   c.HasVocals,
+		CreatedAt:   c.CreatedAt,
+	}
+	return out
+}
+
+// durationValue 兼容 {"status":..,"value":62.1} 与裸数字。
+func durationValue(raw json.RawMessage) float64 {
+	if len(raw) == 0 {
+		return 0
+	}
+	var f float64
+	if json.Unmarshal(raw, &f) == nil {
+		return f
+	}
+	var obj struct {
+		Value any `json:"value"`
+	}
+	if json.Unmarshal(raw, &obj) == nil {
+		switch v := obj.Value.(type) {
+		case float64:
+			return v
+		case map[string]any:
+			for _, k := range []string{"seconds", "value", "duration"} {
+				if f, ok := v[k].(float64); ok {
+					return f
+				}
+			}
+		}
+	}
+	return 0
+}
+
+// lyricsValue 兼容 {"status":..,"value":{"id":..,"text":..}}、{"value":"..."} 与裸字符串。
+func lyricsValue(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return ""
+	}
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		return s
+	}
+	var obj struct {
+		Value any    `json:"value"`
+		Text  string `json:"text"`
+	}
+	if json.Unmarshal(raw, &obj) != nil {
+		return ""
+	}
+	switch v := obj.Value.(type) {
+	case string:
+		return v
+	case map[string]any:
+		t, _ := v["text"].(string)
+		return t
+	}
+	return obj.Text
+}
+
+// fetchClips POST /__api/clips {"clip_ids":[...]}；audio_url 还没就绪时短暂重试。
+func (e *Engine) fetchClips(ctx context.Context, acc *account, ids []string) (map[string]clipJSON, error) {
+	var out map[string]clipJSON
+	for attempt := 0; attempt < 4; attempt++ {
+		var raw struct {
+			Clips json.RawMessage `json:"clips"`
+		}
+		if err := e.getJSON(ctx, acc, http.MethodPost, "/__api/clips", map[string]any{"clip_ids": ids}, &raw); err != nil {
+			return nil, err
+		}
+		out = decodeClips(raw.Clips)
+		missing := false
+		for _, id := range ids {
+			if out[id].AudioURL == "" {
+				missing = true
+			}
+		}
+		if !missing {
+			return out, nil
+		}
+		select {
+		case <-ctx.Done():
+			return out, nil
+		case <-time.After(e.pollInterval):
+		}
+	}
+	return out, nil
+}
+
+// decodeClips 兼容 {"<id>": {...}} 与 [{...}] 两种形态。
+func decodeClips(raw json.RawMessage) map[string]clipJSON {
+	out := map[string]clipJSON{}
+	if len(raw) == 0 {
+		return out
+	}
+	var byID map[string]clipJSON
+	if json.Unmarshal(raw, &byID) == nil {
+		for k, v := range byID {
+			if v.ID == "" {
+				v.ID = k
+			}
+			out[k] = v
+		}
+		return out
+	}
+	var list []clipJSON
+	if json.Unmarshal(raw, &list) == nil {
+		for _, v := range list {
+			if v.ID != "" {
+				out[v.ID] = v
+			}
+		}
+	}
+	return out
+}
+
+// lookupSibling 只拿到一个版本时的兜底：在最近的 clips 列表里找同一 a_b_test_id
+// 或同一 operation 的另一首。接口参数未经真实联调，失败时静默返回 nil。
+func (e *Engine) lookupSibling(ctx context.Context, acc *account, sr *songResult, have version) *version {
+	var raw struct {
+		Clips json.RawMessage `json:"clips"`
+		Data  json.RawMessage `json:"data"`
+	}
+	if err := e.getJSON(ctx, acc, http.MethodGet, "/__api/clips/auth-user?limit=20", nil, &raw); err != nil {
+		return nil
+	}
+	list := decodeClips(raw.Clips)
+	if len(list) == 0 {
+		list = decodeClips(raw.Data)
+	}
+	for id, c := range list {
+		if id == have.ClipID {
+			continue
+		}
+		sameAB := sr.ABTestID != "" && c.Operation.ABTestID == sr.ABTestID
+		sameOp := have.OperationID != "" && c.OpID == have.OperationID
+		if sameAB || sameOp {
+			return &version{Variant: "b", OperationID: c.OpID, ClipID: id}
+		}
+	}
+	return nil
+}
+
+// ---- /v1/music/generations ----
+
+// musicResponse 与网关 /v1/music/generations 的响应字段对齐（created/model/data/usage），
+// data[] 每项额外带 audio_url、wav_url、duration、title 等。
+type musicResponse struct {
+	Created   int64            `json:"created"`
+	Model     string           `json:"model"`
+	Data      []Clip           `json:"data"`
+	Usage     model.TokenUsage `json:"usage"`
+	Warnings  []string         `json:"warnings,omitempty"`
+	FlowMusic map[string]any   `json:"flowmusic"`
+}
+
+// ServeMusicGeneration 实现 engine.MusicGenerationEngine。
+// 参数错误、上游错误都以 error 返回（此时未写出任何内容），由网关统一写错误响应。
+func (e *Engine) ServeMusicGeneration(ctx context.Context, path string, body []byte, w engine.PassthroughWriter) error {
+	req, err := ParseMusicRequest(body)
+	if err != nil {
+		return err
+	}
+	res, err := e.Generate(ctx, req)
+	if err != nil {
+		return err
+	}
+	switch req.ResponseFormat {
+	case "wav", "audio/wav", "m4a", "mp4", "audio/mp4", "audio", "binary":
+		return e.writeBinary(ctx, res, req.ResponseFormat, w)
+	}
+	meta := map[string]any{
+		"selected_model": res.SelectedModel,
+		"sound_prompt":   res.SoundPrompt,
+		"lyrics_text":    res.LyricsText,
+		"ghostwriter":    req.Ghostwriter,
+		"instrumental":   req.Instrumental,
+	}
+	if req.DurationSeconds > 0 {
+		meta["duration_seconds"] = req.DurationSeconds
+	} else {
+		meta["duration_seconds"] = "auto"
+	}
+	if req.BPM > 0 {
+		meta["bpm"] = req.BPM
+	}
+	if req.Seed != nil {
+		meta["seed"] = *req.Seed
+	}
+	if res.ABTestID != "" {
+		meta["a_b_test_id"] = res.ABTestID
+	}
+	payload, _ := json.Marshal(musicResponse{
+		Created:   time.Now().Unix(),
+		Model:     req.Model,
+		Data:      res.Clips,
+		Warnings:  res.Warnings,
+		FlowMusic: meta,
+	})
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, err = w.Write(payload)
+	return err
+}
+
+// writeBinary 直接返回第一首的音频（wav → wav_url，其余 → m4a）。上游不提供 mp3。
+func (e *Engine) writeBinary(ctx context.Context, res *Result, format string, w engine.PassthroughWriter) error {
+	if len(res.Clips) == 0 {
+		return &Error{Kind: kindUpstream, Message: "没有可下载的音频"}
+	}
+	c := res.Clips[0]
+	target, mime := c.AudioURL, "audio/mp4"
+	if strings.Contains(format, "wav") && c.WavURL != "" {
+		target, mime = c.WavURL, "audio/wav"
+	}
+	client, err := e.httpClient(e.proxy)
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("User-Agent", userAgent)
+	resp, err := client.Do(req)
+	if err != nil {
+		return &Error{Kind: kindUpstream, Message: "下载音频失败: " + err.Error()}
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return &Error{Status: resp.StatusCode, Kind: kindUpstream, Message: "下载音频失败"}
+	}
+	w.Header().Set("Content-Type", mime)
+	w.Header().Set("X-Flowmusic-Clip-Count", fmt.Sprintf("%d", len(res.Clips)))
+	w.WriteHeader(http.StatusOK)
+	_, err = io.Copy(w, resp.Body)
+	return err
+}

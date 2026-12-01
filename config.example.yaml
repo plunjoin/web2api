@@ -16,13 +16,14 @@ server:
   log_console: true                   # 同时输出到 stdout（systemd/Docker 采集）
 
 routing:
-  default_engine: "auto"           # auto | geminiweb | aistudio | codex | workbuddy | workbuddy-ai | teleagent | flow | custom
+  default_engine: "auto"           # auto | geminiweb | aistudio | codex | workbuddy | workbuddy-ai | teleagent | flow | flowmusic | custom
   engine_geminiweb_models: []      # 显式强制走 Gemini Web 的模型（支持前缀与 * 通配）
   engine_aistudio_models: []       # 显式强制走 AI Studio 的模型
   engine_models:                    # 订阅/第三方引擎的强制路由模型
     codex: []                      # 例：["gpt-*"]
     workbuddy: []                  # 例：["auto-chat"]
     flow: []                       # 例：["veo-3.1", "omni-*", "gemini-3.1-flash-image-*"]
+    flowmusic: []                  # 例：["flowmusic-lyria-*"]
     custom: []                     # 例：["gpt-4o", "claude-*"]
 
   # 显式声明模型用途：模型名 → 用途（chat | image | video | music | speech | embedding | other）
@@ -153,6 +154,16 @@ engines:
     browser_path: ""               # 留空自动探测本机 Chrome / Edge
     headless: true
     warmup_seconds: 4              # 打码页面预热时长
+
+  # Flow Music（www.flowmusic.app，Lyria 3.5 / Lyria 3 Pro 音乐生成，每次返回 A/B 两首）
+  # 账号在管理台导入 sb-sb-auth-token Cookie / 会话 JSON / refresh_token。
+  # anon_key 从浏览器 DevTools 里 sb.flowmusic.app 请求头 apikey 抓取（也可写在账号凭据里），
+  # 不要提交到仓库。详见 docs/api/flowmusic.md。
+  flowmusic:
+    enabled: true
+    proxy: ""
+    anon_key: ""
+    timeout_seconds: 300           # 单次生成总超时（两个版本都完成）
 
   # 第三方 OpenAI（Base URL + API Key）
   custom:

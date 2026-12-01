@@ -65,8 +65,9 @@ type EnginesConfig struct {
 	Codex     CodexConfig     `yaml:"codex"`
 	WorkBuddy WorkBuddyConfig `yaml:"workbuddy"`
 	TeleAgent TeleAgentConfig `yaml:"teleagent"`
-	Flow      FlowConfig      `yaml:"flow"`   // Google Flow 原生引擎
-	Custom    CustomConfig    `yaml:"custom"` // 第三方 OpenAI
+	Flow      FlowConfig      `yaml:"flow"`      // Google Flow 原生引擎
+	FlowMusic FlowMusicConfig `yaml:"flowmusic"` // Google Flow Music 音乐生成
+	Custom    CustomConfig    `yaml:"custom"`    // 第三方 OpenAI
 }
 
 // CustomConfig 第三方 OpenAI 兼容供应商（base_url + api_key）。
@@ -144,6 +145,30 @@ type FlowConfig struct {
 // On 引擎是否启用：未配置时默认开启，显式 false 才关闭。
 func (c FlowConfig) On() bool { return c.Enabled == nil || *c.Enabled }
 
+// FlowMusicConfig Google Flow Music 原生音乐引擎（www.flowmusic.app，Lyria 3.5 / Lyria 3 Pro）。
+//
+// 账号凭据是 Supabase 会话（refresh_token 轮换），在管理台导入。AnonKey 是
+// sb.flowmusic.app 的公开 anon key：不写进仓库，由部署者从浏览器请求头里抓取后
+// 配在这里，或随账号凭据（apikey 字段）保存；账号上的值优先。
+//
+// Enabled 与 Flow 一样用指针区分「没写」和「明确关闭」：默认开启，没有账号时
+// 不认领任何模型，也不出现在 /v1/models。
+type FlowMusicConfig struct {
+	Enabled *bool  `yaml:"enabled"`
+	Proxy   string `yaml:"proxy"`
+	// BaseURL 站点地址，默认 https://www.flowmusic.app。
+	BaseURL string `yaml:"base_url"`
+	// AuthURL Supabase Auth 地址，默认 https://sb.flowmusic.app。
+	AuthURL string `yaml:"auth_url"`
+	// AnonKey Supabase 公开 anon key（刷新 token 时的 apikey 头）。
+	AnonKey string `yaml:"anon_key"`
+	// TimeoutSeconds 单次生成（含排队、两个版本完成）的总超时，默认 300。
+	TimeoutSeconds int `yaml:"timeout_seconds"`
+}
+
+// On 引擎是否启用：未配置时默认开启，显式 false 才关闭。
+func (c FlowMusicConfig) On() bool { return c.Enabled == nil || *c.Enabled }
+
 // HeadlessEnabled 是否无头运行浏览器：默认无头。
 func (c FlowConfig) HeadlessEnabled() bool {
 	if c.Headless == nil {
@@ -215,7 +240,7 @@ type ServerConfig struct {
 
 // RoutingConfig 模型路由配置。
 type RoutingConfig struct {
-	DefaultEngine   string   `yaml:"default_engine"`          // auto | geminiweb | aistudio | codex | workbuddy | workbuddy-ai | teleagent | flow | custom
+	DefaultEngine   string   `yaml:"default_engine"`          // auto | geminiweb | aistudio | codex | workbuddy | workbuddy-ai | teleagent | flow | flowmusic | custom
 	GeminiWebModels []string `yaml:"engine_geminiweb_models"` // 强制走 Gemini Web 的模型名（前缀匹配）
 	AIStudioModels  []string `yaml:"engine_aistudio_models"`  // 强制走 AI Studio 的模型名（前缀匹配）
 	// EngineModels 按引擎名指定强制路由的模型（如 codex: [gpt-*]），

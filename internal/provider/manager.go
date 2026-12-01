@@ -18,6 +18,7 @@ import (
 	"web2api/internal/engine/codex"
 	"web2api/internal/engine/custom"
 	"web2api/internal/engine/flow"
+	"web2api/internal/engine/flowmusic"
 	"web2api/internal/engine/geminiweb"
 	"web2api/internal/engine/teleagent"
 	"web2api/internal/engine/upstream"
@@ -245,6 +246,10 @@ func NewManager(cfg *config.Config, st *store.Store) (*Manager, error) {
 		ef := flow.New(cfg.Engines.Flow, st)
 		m.register(ef.Name(), ef, ef)
 	}
+	if cfg.Engines.FlowMusic.On() {
+		efm := flowmusic.New(cfg.Engines.FlowMusic, st)
+		m.register(efm.Name(), efm, efm)
+	}
 	if cfg.Engines.Custom.Enabled {
 		ec := custom.New(cfg.Engines.Custom, st)
 		m.register(ec.Name(), ec, ec)
@@ -431,6 +436,17 @@ func (m *Manager) bootstrapAccounts(ctx context.Context) error {
 					}
 				}
 			}
+		case "flowmusic":
+			if eng := m.flowMusicEngine(); eng != nil {
+				var creds flowmusic.Credentials
+				if json.Unmarshal([]byte(acc.Credentials), &creds) == nil {
+					if err := eng.AddAccount(fmt.Sprintf("%d", acc.ID), acc.Label, creds); err != nil {
+						_ = m.st.UpdateAccountStatus(acc.ID, "error", err.Error())
+					} else if !acc.Enabled {
+						_ = eng.SetEnabled(fmt.Sprintf("%d", acc.ID), false)
+					}
+				}
+			}
 		case "custom":
 			if eng := m.customEngine(); eng != nil {
 				var creds custom.Credentials
@@ -515,6 +531,15 @@ func (m *Manager) teleagentEngine() *teleagent.Engine {
 func (m *Manager) flowEngine() *flow.Engine {
 	if eng, ok := m.engines["flow"]; ok {
 		if f, ok := eng.(*flow.Engine); ok {
+			return f
+		}
+	}
+	return nil
+}
+
+func (m *Manager) flowMusicEngine() *flowmusic.Engine {
+	if eng, ok := m.engines["flowmusic"]; ok {
+		if f, ok := eng.(*flowmusic.Engine); ok {
 			return f
 		}
 	}
@@ -643,6 +668,8 @@ func (m *Manager) EngineProxy(name string) string {
 		return m.cfg.Engines.WorkBuddy.Proxy
 	case "flow":
 		return m.cfg.Engines.Flow.Proxy
+	case "flowmusic":
+		return m.cfg.Engines.FlowMusic.Proxy
 	case "custom":
 		return m.cfg.Engines.Custom.Proxy
 	}
@@ -913,8 +940,22 @@ func (m *Manager) addAccountFromStorageState(req AccountInput) (store.Account, e
 			label = "Flow " + time.Now().Format("2006-01-02 15:04")
 		}
 		return m.addFlowAccount(label, creds)
+	case "flowmusic":
+		var creds flowmusic.Credentials
+		if err := decodeEngineCredentials(req, &creds); err != nil {
+			return store.Account{}, err
+		}
+		if creds.Proxy == "" {
+			creds.Proxy = strings.TrimSpace(req.Proxy)
+		}
+		label := strings.TrimSpace(req.Label)
+		if label == "" {
+			// 不用会话里的邮箱命名：自动名只含引擎与时间。
+			label = "Flow Music " + time.Now().Format("2006-01-02 15:04")
+		}
+		return m.addFlowMusicAccount(label, creds)
 	default:
-		return store.Account{}, fmt.Errorf("未知引擎: %s（支持 a、b、codex、workbuddy、teleagent、flow、custom）", req.Engine)
+		return store.Account{}, fmt.Errorf("未知引擎: %s（支持 a、b、codex、workbuddy、teleagent、flow、flowmusic、custom）", req.Engine)
 	}
 }
 
@@ -1038,6 +1079,28 @@ func (m *Manager) addFlowAccount(label string, creds flow.Credentials) (store.Ac
 	return acc, nil
 }
 
+// addFlowMusicAccount 添加 Flow Music 账号（存储 + 入池）。
+// 库里只存规范化后的凭据（refresh_token 等），不保留粘贴的 Cookie 原文。
+func (m *Manager) addFlowMusicAccount(label string, creds flowmusic.Credentials) (store.Account, error) {
+	eng := m.flowMusicEngine()
+	if eng == nil {
+		return store.Account{}, errors.New("flowmusic 引擎未启用（engines.flowmusic.enabled）")
+	}
+	norm, err := flowmusic.Normalize(creds)
+	if err != nil {
+		return store.Account{}, err
+	}
+	acc, err := m.st.CreateAccountWithUniqueLabel("flowmusic", strings.TrimSpace(label), engine.MarshalCompact(norm.Stored()), true)
+	if err != nil {
+		return store.Account{}, err
+	}
+	if err := eng.AddAccount(fmt.Sprintf("%d", acc.ID), acc.Label, norm); err != nil {
+		_ = m.st.UpdateAccountStatus(acc.ID, "error", err.Error())
+		return acc, nil
+	}
+	return acc, nil
+}
+
 // UpdateSubscriptionCredentials 更新订阅/第三方引擎账号凭据。
 func (m *Manager) UpdateSubscriptionCredentials(id int64, credentials json.RawMessage) error {
 	acc, err := m.st.GetAccount(id)
@@ -1146,6 +1209,36 @@ func (m *Manager) UpdateSubscriptionCredentials(id int64, credentials json.RawMe
 			return err
 		}
 		return m.flowEngine().ReplaceCredentials(fmt.Sprintf("%d", id), creds)
+	case "flowmusic":
+		var creds flowmusic.Credentials
+		if err := json.Unmarshal(credentials, &creds); err != nil {
+			return errors.New("credentials 不是合法 JSON")
+		}
+		// 「更新凭据」常常只贴新的 Cookie：apikey / 代理 / 固定会话沿用旧值。
+		var old flowmusic.Credentials
+		if json.Unmarshal([]byte(acc.Credentials), &old) == nil {
+			if creds.APIKey == "" {
+				creds.APIKey = old.APIKey
+			}
+			if creds.Proxy == "" {
+				creds.Proxy = old.Proxy
+			}
+			if creds.ConversationID == "" {
+				creds.ConversationID = old.ConversationID
+			}
+		}
+		norm, err := flowmusic.Normalize(creds)
+		if err != nil {
+			return err
+		}
+		eng := m.flowMusicEngine()
+		if eng == nil {
+			return errors.New("flowmusic 引擎未启用")
+		}
+		if err := m.st.UpdateAccountCredentials(id, engine.MarshalCompact(norm.Stored())); err != nil {
+			return err
+		}
+		return eng.ReplaceCredentials(fmt.Sprintf("%d", id), norm)
 	}
 	return fmt.Errorf("引擎 %s 不支持凭据更新", acc.Engine)
 }
@@ -1353,7 +1446,7 @@ func (m *Manager) CheckAccount(ctx context.Context, id int64) error {
 		}
 		_ = m.st.UpdateAccountStatus(id, "ok", "")
 		return nil
-	case "codex", "workbuddy", "workbuddy-ai", "flow", "custom":
+	case "codex", "workbuddy", "workbuddy-ai", "flow", "flowmusic", "custom":
 		// 订阅/第三方引擎：重建账号（重新初始化 token / 探测模型）
 		if err := m.UpdateSubscriptionCredentials(id, json.RawMessage(acc.Credentials)); err != nil {
 			return err
@@ -1867,7 +1960,7 @@ func (m *Manager) modelDisabled(modelName string) bool {
 // 命中后引擎不可用时不做跨引擎切换，避免误导性错误。
 func isSubscriptionEngine(name string) bool {
 	switch name {
-	case "codex", "workbuddy", "workbuddy-ai", "teleagent", "flow", "custom":
+	case "codex", "workbuddy", "workbuddy-ai", "teleagent", "flow", "flowmusic", "custom":
 		return true
 	}
 	return false
@@ -3049,6 +3142,7 @@ func (m *Manager) EngineMetaList() []EngineMeta {
 		{Name: "workbuddy-ai", Describe: "WorkBuddy AI（国际服 www.workbuddy.ai，积分智能路由）", Enabled: m.engines["workbuddy-ai"] != nil, AccountPool: true, OAuth: "start+poll", Credential: "token / refresh_token（国际服 www.workbuddy.ai）"},
 		{Name: "teleagent", Describe: "TeleAgent（天翼 AI 星辰超级智能体，GLM 系列）", Enabled: m.engines["teleagent"] != nil, AccountPool: true, OAuth: "authorize", Credential: "token（浏览器登录授权，或本机导入 scripts/import-teleagent-accounts.go）"},
 		{Name: "flow", Describe: "Google Flow（flow.google.com，图片 / 视频生成）", Enabled: m.engines["flow"] != nil, AccountPool: true, Credential: "Google Cookie（Cookie header / storage-state.json 的 cookies；可选 project_id、proxy）"},
+		{Name: "flowmusic", Describe: "Google Flow Music（flowmusic.app，Lyria 3.5 / Lyria 3 Pro 音乐生成）", Enabled: m.engines["flowmusic"] != nil, AccountPool: true, Credential: "Supabase 会话：sb-sb-auth-token.0/.1 Cookie、session JSON 或 refresh_token；apikey（公开 anon key，可放配置 engines.flowmusic.anon_key）"},
 		{Name: "custom", Describe: "第三方 OpenAI 兼容 Key（支持常见供应商余额查询）", Enabled: m.engines["custom"] != nil, AccountPool: true, Credential: "base_url + api_key；余额：MiniMax/OpenRouter/硅基流动/DeepSeek/Sub2API/NewAPI 等"},
 	}
 	return metas
@@ -3069,6 +3163,36 @@ func (m *Manager) ServePassthrough(ctx context.Context, method, path string, bod
 		return errors.New("没有启用支持多模态透传的引擎")
 	}
 	return eng.ServePassthrough(ctx, method, path, body, contentType, w)
+}
+
+// ServeMusicGeneration 把 POST /v1/music/generations 交给原生实现了音乐接口、
+// 且在目录里声明了该模型的引擎（engine.MusicGenerationEngine，如 flowmusic）。
+// handled=false 表示没有这类引擎认领，调用方继续走透传 / Chat 回退。
+// 声明了模型但当前不可用时返回 handled=true 与该引擎的真实错误，不再把请求
+// 透传给不认识这个模型的上游。
+func (m *Manager) ServeMusicGeneration(ctx context.Context, modelID, path string, body []byte, w engine.PassthroughWriter) (bool, error) {
+	name := strings.TrimSpace(modelID)
+	if name == "" {
+		return false, nil
+	}
+	for _, engName := range m.engineOrder {
+		eng, ok := m.engines[engName]
+		if !ok {
+			continue
+		}
+		native, ok := eng.(engine.MusicGenerationEngine)
+		if !ok || !engineHasModel(eng, name) {
+			continue
+		}
+		if m.modelDisabled(name) {
+			return true, engine.NewModelDisabled(name)
+		}
+		if !eng.Ready() {
+			return true, engine.UnavailableError(eng)
+		}
+		return true, native.ServeMusicGeneration(ctx, path, body, w)
+	}
+	return false, nil
 }
 
 // ServeModelPassthrough 按模型路由多模态透传：请求体的模型命中订阅/custom 引擎目录时，

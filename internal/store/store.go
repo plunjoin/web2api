@@ -24,7 +24,7 @@ type Store struct {
 // aistudio（AI Studio 号）、flow、custom，以及 codex / workbuddy 等订阅引擎。
 type Account struct {
 	ID          int64  `json:"id"`
-	Engine      string `json:"engine"` // geminiweb | aistudio | flow | custom | codex | workbuddy 等
+	Engine      string `json:"engine"` // geminiweb | aistudio | flow | flowmusic | custom | codex | workbuddy 等
 	Label       string `json:"label"`
 	Credentials string `json:"-"` // JSON 字符串（凭据，不对外输出）
 	Enabled     bool   `json:"enabled"`

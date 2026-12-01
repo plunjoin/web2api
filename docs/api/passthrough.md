@@ -12,7 +12,7 @@
 | `/v1/videos/*` | 未被标准视频路由占用的上游视频路径 |
 | `POST /v1/audio/speech` | 文本转语音，详见[音频生成](/api/audio) |
 | `POST /v1/audio/*` | 其他上游音频端点 |
-| `POST /v1/music/generations` | 音乐生成（Lyria 等），转发给拥有该模型的账号上游 |
+| `POST /v1/music/generations` | 音乐生成（Lyria 等），转发给拥有该模型的账号上游；Flow Music 模型（`flowmusic-*`）由网关原生生成，一次返回 A/B 两首，见 [Flow Music 音乐生成](/api/flowmusic) |
 | `POST /v1/files/*` | 文件上传和处理 |
 | `POST /v1/embeddings/*` | Embedding 请求 |
 

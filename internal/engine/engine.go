@@ -73,3 +73,12 @@ type PassthroughWriter interface {
 	WriteHeader(status int)
 	Write(p []byte) (int, error)
 }
+
+// MusicGenerationEngine 可选能力：引擎原生实现 POST /v1/music/generations
+// （如 Flow Music：一次生成返回多首、带 bpm/seed/时长等参数）。网关在透传与
+// Chat 回退之前先交给声明该模型的此类引擎处理。
+//
+// 实现约定：出错时返回 error 且不写 w（网关统一写错误响应）；成功时写完整响应。
+type MusicGenerationEngine interface {
+	ServeMusicGeneration(ctx context.Context, path string, body []byte, w PassthroughWriter) error
+}

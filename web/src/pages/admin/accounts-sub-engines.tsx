@@ -511,6 +511,138 @@ export function FlowCredsDialog({ account, onOpenChange, onDone }: { account: { 
   )
 }
 
+/** 组装 Flow Music 凭据：Cookie .0/.1、Cookie 头 / 会话 JSON、或 refresh_token 三选一。 */
+function flowMusicCredentials(f: { cookie0: string; cookie1: string; pasted: string; refreshToken: string; apikey: string; proxy: string }) {
+  const credentials: Record<string, string> = {}
+  const pasted = f.pasted.trim()
+  if (f.cookie0.trim() || f.cookie1.trim()) {
+    credentials.cookie_0 = f.cookie0.trim()
+    credentials.cookie_1 = f.cookie1.trim()
+  } else if (pasted) {
+    // 会话 JSON（含 refresh_token）或 base64- 开头的 Cookie 值走 session，其余按 Cookie 头 / Cookie 数组解析。
+    if ((pasted.startsWith('{') && pasted.includes('refresh_token') && !pasted.includes('"cookies"')) || pasted.startsWith('base64-')) credentials.session = pasted
+    else credentials.cookies = pasted
+  }
+  if (f.refreshToken.trim()) credentials.refresh_token = f.refreshToken.trim()
+  if (f.apikey.trim()) credentials.apikey = f.apikey.trim()
+  if (f.proxy.trim()) credentials.proxy = f.proxy.trim()
+  return credentials
+}
+
+function FlowMusicFields({ prefix, v, set }: { prefix: string; v: Record<string, string>; set: (k: string, val: string) => void }) {
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="sb-sb-auth-token.0" htmlFor={`${prefix}-c0`}>
+          <Input id={`${prefix}-c0`} spellCheck={false} value={v.cookie0} onChange={(e) => set('cookie0', e.target.value)} className="font-mono text-[11px]" placeholder="base64-..." />
+        </Field>
+        <Field label="sb-sb-auth-token.1" htmlFor={`${prefix}-c1`}>
+          <Input id={`${prefix}-c1`} spellCheck={false} value={v.cookie1} onChange={(e) => set('cookie1', e.target.value)} className="font-mono text-[11px]" />
+        </Field>
+      </div>
+      <Field label="或粘贴 Cookie 头 / 会话 JSON" htmlFor={`${prefix}-pasted`}>
+        <Textarea id={`${prefix}-pasted`} rows={4} spellCheck={false} value={v.pasted} onChange={(e) => set('pasted', e.target.value)} className="font-mono text-[11px]" placeholder='sb-sb-auth-token.0=...; sb-sb-auth-token.1=... 或 {"access_token":"...","refresh_token":"..."}' />
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="或 refresh_token" htmlFor={`${prefix}-rt`}>
+          <Input id={`${prefix}-rt`} spellCheck={false} value={v.refreshToken} onChange={(e) => set('refreshToken', e.target.value)} className="font-mono text-[11px]" />
+        </Field>
+        <Field label="apikey（anon key，可选）" htmlFor={`${prefix}-ak`}>
+          <Input id={`${prefix}-ak`} spellCheck={false} value={v.apikey} onChange={(e) => set('apikey', e.target.value)} className="font-mono text-[11px]" placeholder="留空用配置 engines.flowmusic.anon_key" />
+        </Field>
+      </div>
+      <Field label="账号代理（可选）" htmlFor={`${prefix}-proxy`}>
+        <Input id={`${prefix}-proxy`} value={v.proxy} onChange={(e) => set('proxy', e.target.value)} placeholder="http://127.0.0.1:7890" />
+      </Field>
+    </>
+  )
+}
+
+const emptyFlowMusic = { cookie0: '', cookie1: '', pasted: '', refreshToken: '', apikey: '', proxy: '' }
+const flowMusicFilled = (v: typeof emptyFlowMusic) => !!(v.cookie0.trim() || v.cookie1.trim() || v.pasted.trim() || v.refreshToken.trim())
+
+/** Google Flow Music：导入 Supabase 会话（refresh_token 会轮换，导入后不要在浏览器里退出登录）。 */
+export function AddFlowMusicDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (o: boolean) => void; onDone: () => void }) {
+  const [label, setLabel] = useState('')
+  const [v, setV] = useState(emptyFlowMusic)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { if (open) { setLabel(''); setV(emptyFlowMusic) } }, [open])
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!flowMusicFilled(v)) return
+    setBusy(true)
+    try {
+      await api('/admin/api/accounts', { method: 'POST', json: { engine: 'flowmusic', label: label.trim(), credentials: flowMusicCredentials(v) } })
+      toast.success('Flow Music 账号已添加')
+      onOpenChange(false)
+      onDone()
+    } catch (err) {
+      toast.error((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[560px]">
+        <form onSubmit={submit} className="space-y-4">
+          <DialogHeader>
+            <DialogTitle className="text-[15px]">添加 Google Flow Music 账号</DialogTitle>
+            <DialogDescription className="text-[13px]">在 www.flowmusic.app 登录后，从开发者工具 → 应用 → Cookie 复制 sb-sb-auth-token.0 / .1。refresh_token 会轮换：导入后请勿在该浏览器里退出登录。</DialogDescription>
+          </DialogHeader>
+          <Field label="名称" htmlFor="fm-label">
+            <Input id="fm-label" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="示例：Flow Music 主号" />
+          </Field>
+          <FlowMusicFields prefix="fm" v={v} set={(k, val) => setV((p) => ({ ...p, [k]: val }))} />
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>取消</Button>
+            <Button type="submit" disabled={busy || !flowMusicFilled(v)}>添加</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** Flow Music：重新导入会话（apikey / 代理留空沿用旧值）。 */
+export function FlowMusicCredsDialog({ account, onOpenChange, onDone }: { account: { id: number; label: string; engine: string } | null; onOpenChange: (o: boolean) => void; onDone: () => void }) {
+  const [v, setV] = useState(emptyFlowMusic)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { if (account) setV(emptyFlowMusic) }, [account])
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!account || !flowMusicFilled(v)) return
+    setBusy(true)
+    try {
+      await api(`/admin/api/accounts/${account.id}/credentials`, { method: 'PUT', json: { credentials: flowMusicCredentials(v) } })
+      toast.success('Flow Music 凭据已更新')
+      onOpenChange(false)
+      onDone()
+    } catch (err) {
+      toast.error((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Dialog open={!!account} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[560px]">
+        <form onSubmit={submit} className="space-y-4">
+          <DialogHeader>
+            <DialogTitle className="text-[15px]">更新 Flow Music 凭据</DialogTitle>
+            <DialogDescription className="text-[13px]">{account?.label} · 旧会话会被替换。</DialogDescription>
+          </DialogHeader>
+          <FlowMusicFields prefix="fm-creds" v={v} set={(k, val) => setV((p) => ({ ...p, [k]: val }))} />
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>取消</Button>
+            <Button type="submit" disabled={busy || !flowMusicFilled(v)}>保存</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 /** TeleAgent：浏览器登录授权 + 粘贴 token。 */
 export function AddTeleAgentDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (o: boolean) => void; onDone: () => void }) {
   const [mode, setMode] = useState<'oauth' | 'paste'>('oauth')

@@ -272,3 +272,22 @@ var ErrInvalidRequest = errors.New("请求参数无效")
 func InvalidRequest(detail string) error {
 	return fmt.Errorf("%w: %s", ErrInvalidRequest, strings.TrimSpace(detail))
 }
+
+// HTTPStatusError 可选：引擎错误自带建议的下游 HTTP 状态码
+// （429 限流、402 额度不足、503 被拦截、504 超时等）。网关不认识具体引擎的
+// 错误类型，只通过这个接口取状态码。
+type HTTPStatusError interface {
+	error
+	HTTPStatus() int
+}
+
+// StatusOf 取 err 链上第一个 HTTPStatusError 的状态码。
+func StatusOf(err error) (int, bool) {
+	var se HTTPStatusError
+	if errors.As(err, &se) {
+		if code := se.HTTPStatus(); code >= 400 && code <= 599 {
+			return code, true
+		}
+	}
+	return 0, false
+}

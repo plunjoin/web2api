@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"regexp"
@@ -74,6 +75,12 @@ func (s *Server) handleMusicGeneration(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest,
 			"Missing required parameter: 'model'. Please provide the model id in the request body (请在请求体的 JSON 中提供 model 字段，如 {\"model\":\"lyria-3.5\",\"prompt\":\"...\"}).",
 			"invalid_request_error", nil)
+		return
+	}
+
+	// 0) 原生音乐引擎（如 flowmusic）：一次返回多首、支持 bpm/seed/时长等参数，
+	//    声明了该模型就由它处理，失败不再回退到 Chat（避免重复生成、重复扣积分）。
+	if s.serveNativeMusic(w, r, req, rawModel, modelID, path, body) {
 		return
 	}
 
@@ -159,6 +166,78 @@ func (s *Server) handleMusicGeneration(w http.ResponseWriter, r *http.Request) {
 		Data:    items,
 		Usage:   usage,
 	})
+}
+
+// serveNativeMusic 交给实现了 engine.MusicGenerationEngine 的引擎处理；返回 false 表示
+// 没有这类引擎认领该模型。用量按 Chat 路径同样的口径记录（端点、账号、成败）。
+func (s *Server) serveNativeMusic(w http.ResponseWriter, r *http.Request, req musicGenerationRequest, rawModel, modelID, path string, body []byte) bool {
+	start := time.Now()
+	ctx := engine.WithAccountTracking(provider.WithAttemptTrace(r.Context()))
+	buf := newBufferedPassthroughWriter()
+	handled, err := s.mgr.ServeMusicGeneration(ctx, modelID, path, body, buf)
+	if !handled {
+		return false
+	}
+	chatReq, ok := buildMusicChatRequest(req)
+	if !ok {
+		chatReq = model.ChatRequest{Model: rawModel}
+	}
+	chatReq.Model = rawModel
+	if err != nil {
+		status := upstreamErrorStatus(err)
+		errType, code := "api_error", any(nil)
+		switch {
+		case errors.Is(err, engine.ErrInvalidRequest):
+			status, errType = http.StatusBadRequest, "invalid_request_error"
+		case provider.IsModelDisabled(err):
+			errType, code = "invalid_request_error", "model_unavailable"
+		case provider.IsModelNotFound(err):
+			errType, code = "invalid_request_error", "model_not_found"
+		default:
+			if st, ok := engine.StatusOf(err); ok {
+				status = st
+			}
+		}
+		res := &model.ChatResult{Model: rawModel}
+		s.logRequestFailure(ctx, r, rawModel, path, false, res, status, err)
+		s.recordChat(ctx, r, chatReq, res, false, err, start, path, status, 0)
+		writeError(w, status, redact.Error(err), errType, code)
+		return true
+	}
+	engName := s.mgr.EngineForModel(modelID)
+	res := &model.ChatResult{Engine: engName, Model: rawModel, Text: musicURLsFromBody(buf)}
+	rec := s.recordChat(ctx, r, chatReq, res, false, nil, start, path, buf.status, 0)
+	buf.header.Set("X-Web2api-Usage-Source", usageSource(rec.Estimated))
+	buf.header.Set("X-Web2api-Multiplier", strconv.FormatFloat(rec.Multiplier, 'f', -1, 64))
+	buf.header.Set("X-Web2api-Cost-Micros", strconv.FormatInt(rec.CostMicros, 10))
+	if rec.UserID > 0 && rec.CostMicros > 0 {
+		buf.header.Set("X-Web2api-Balance-Micros", strconv.FormatInt(rec.BalanceAfter, 10))
+	}
+	buf.flushTo(w)
+	return true
+}
+
+// musicURLsFromBody 从原生音乐响应里取出音频地址，作为用量记录的「输出文本」。
+// 二进制响应没有可读文本，返回空串。
+func musicURLsFromBody(buf *bufferedPassthroughWriter) string {
+	if !strings.Contains(buf.header.Get("Content-Type"), "json") {
+		return ""
+	}
+	var out struct {
+		Data []struct {
+			URL string `json:"url"`
+		} `json:"data"`
+	}
+	if json.Unmarshal(buf.body.Bytes(), &out) != nil {
+		return ""
+	}
+	urls := make([]string, 0, len(out.Data))
+	for _, d := range out.Data {
+		if d.URL != "" {
+			urls = append(urls, d.URL)
+		}
+	}
+	return strings.Join(urls, "\n")
 }
 
 func buildMusicChatRequest(req musicGenerationRequest) (model.ChatRequest, bool) {

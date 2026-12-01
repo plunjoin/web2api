@@ -241,7 +241,7 @@ export interface AccountLive {
 }
 
 // 引擎标识：geminiweb / aistudio 是网页号池，codex=GPT 等订阅引擎 + custom 第三方 Key。
-export type EngineName = 'geminiweb' | 'aistudio' | 'codex' | 'workbuddy' | 'workbuddy-ai' | 'teleagent' | 'flow' | 'custom'
+export type EngineName = 'geminiweb' | 'aistudio' | 'codex' | 'workbuddy' | 'workbuddy-ai' | 'teleagent' | 'flow' | 'flowmusic' | 'custom'
 
 // canonicalEngine 归一化引擎名。存量账号行里还可能写着旧标识 a / b，
 // 这里把它们映射到现在的名字；新写的账号一律用 geminiweb / aistudio。
@@ -269,6 +269,7 @@ export const ENGINE_LABELS: Record<string, string> = {
   workbuddy: 'WorkBuddy',
   teleagent: 'TeleAgent',
   flow: 'Google Flow',
+  flowmusic: 'Flow Music',
   custom: '第三方 Key',
 }
 

@@ -5,7 +5,7 @@
 | 原生 TTS/音频模型生成 | AI Studio `native`，`POST /v1/chat/completions` | 聊天 JSON 中的 Markdown 媒体链接 |
 | 文本转语音专用接口 | AI Studio `upstream` + `passthrough: true`，`POST /v1/audio/speech` | 上游音频二进制，格式由上游决定 |
 
-`/v1/audio/speech` 是文本转语音接口。音乐生成、实时语音和音频转写是不同能力，不能默认套用同一请求。
+`/v1/audio/speech` 是文本转语音接口。Flow Music（Lyria 3.5 / Lyria 3 Pro）的歌曲生成另见 [Flow Music 音乐生成](/api/flowmusic)。音乐生成、实时语音和音频转写是不同能力，不能默认套用同一请求。
 
 ## 原生模式：请求音频模型
 
