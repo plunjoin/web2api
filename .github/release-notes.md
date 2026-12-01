@@ -1,4 +1,4 @@
-v0.3.29 新增模型用途声明与通用视频协议，统一引擎命名，并折叠 Flow 图片/视频目录。
+v0.3.30 新增模型用途声明与通用视频协议，统一引擎命名，并折叠 Flow 图片/视频目录。
 
 - **模型用途声明**：新增 `routing.model_kinds` 配置与 `PATCH /admin/api/models/{model}` 的 `kind` 字段，可按模型名声明 `chat`、`image`、`video`、`music`、`speech`、`embedding`、`other`，支持精确名与结尾通配。第三方供应商的 `sora`、`kling` 等模型名猜不出用途时，不再被误当成对话模型；管理台声明优先于配置文件。用途解析顺序统一为：上游能力标记 > 显式声明 > 关键词推断。
 - **通用视频协议**：`/v1/videos` 的「提交 → 轮询 → 下载」不再只认 AI Studio 与 Google Flow。第三方 Key 的视频模型按 OpenAI 视频接口形状接入（`POST /v1/videos` → `GET /v1/videos/{id}` → `/content`），兼容 `id`/`task_id`、`status`/`state` 等字段差异，尺寸与时长同时接受多种写法。
@@ -12,6 +12,6 @@ v0.3.29 新增模型用途声明与通用视频协议，统一引擎命名，并
 
 升级说明：本版会自动迁移数据库，新增 `video_operations` 表与 `model_settings.kind` 列，无需手工迁移。升级前建议照常备份数据库。升级后请在管理台重新获取模型并批量检查，以刷新 Flow 折叠后的公开目录；第三方视频模型建议在管理台声明用途。此前已在跑的视频任务仍可轮询/下载，升级后的新任务按归属表精确定位。
 
-本次 `v0.3.29` 发布包已重新构建，包含上述全部改动；此前下载过旧包的请重新下载。容器镜像：ghcr.io/plunjoin/web2api:v0.3.29、ghcr.io/plunjoin/web2api:0.3.29、ghcr.io/plunjoin/web2api:latest；支持 linux/amd64、linux/arm64、linux/arm/v7。
+本次 `v0.3.30` 发布包包含上述全部改动。容器镜像：ghcr.io/plunjoin/web2api:v0.3.30、ghcr.io/plunjoin/web2api:0.3.30、ghcr.io/plunjoin/web2api:latest；支持 linux/amd64、linux/arm64、linux/arm/v7。
 
 提供 Windows、Linux、macOS 共 7 个平台发布包和 SHA256SUMS。
