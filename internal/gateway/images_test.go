@@ -1,8 +1,17 @@
 package gateway
 
 import (
+	"bytes"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
+
+	"web2api/internal/config"
+	"web2api/internal/engine/custom"
+	"web2api/internal/logging"
+	"web2api/internal/provider"
 )
 
 // TestIsImageGenerationEndpoint 确认只有 POST /v1/images/generations 走新处理器。
@@ -177,5 +186,96 @@ func TestTruncateForLog(t *testing.T) {
 	}
 	if truncateForLog("短") != "短" {
 		t.Error("短文本不该被截断")
+	}
+}
+
+// TestImageGenerationPassthroughUpstreamError 确认第三方上游明确返回非 2xx 时，
+// 网关原样透传状态码与响应体，不再回退到 Chat 生成（否则会丢掉上游错误，
+// 甚至因空响应写出空的 200）。
+func TestImageGenerationPassthroughUpstreamError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/v1/models":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"data":[{"id":"upstream-image"}]}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/images/generations":
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":{"message":"upstream says no","type":"invalid_request_error"}}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	cfg := &config.Config{}
+	cfg.Engines.Custom.Enabled = true
+	mgr, err := provider.NewManager(cfg, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	eng, ok := mgr.Engines()["custom"].(*custom.Engine)
+	if !ok {
+		t.Fatal("custom 引擎未装配")
+	}
+	if err := eng.AddAccount("test", "test", custom.Credentials{
+		BaseURL: srv.URL, APIKey: "test", Models: []string{"upstream-image"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	s := &Server{mgr: mgr, logger: logging.Default()}
+	req := httptest.NewRequest(http.MethodPost, "/v1/images/generations",
+		bytes.NewBufferString(`{"model":"upstream-image","prompt":"cat"}`))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	s.handleImageGeneration(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400; body=%s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "upstream says no") {
+		t.Fatalf("上游错误体未原样返回: %s", rec.Body.String())
+	}
+}
+
+// TestImageGenerationPassthroughTransportError 确认上游连接失败时返回 502，
+// 而不是写出空响应。透传只返回 HTTP 状态和空正文时，也不能当成成功。
+func TestImageGenerationPassthroughTransportError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"data":[{"id":"upstream-image"}]}`))
+	}))
+	baseURL := srv.URL
+	srv.Close()
+
+	cfg := &config.Config{}
+	cfg.Engines.Custom.Enabled = true
+	mgr, err := provider.NewManager(cfg, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	eng, ok := mgr.Engines()["custom"].(*custom.Engine)
+	if !ok {
+		t.Fatal("custom 引擎未装配")
+	}
+	if err := eng.AddAccount("test", "test", custom.Credentials{
+		BaseURL: baseURL, APIKey: "test", Models: []string{"upstream-image"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	s := &Server{mgr: mgr, logger: logging.Default()}
+	req := httptest.NewRequest(http.MethodPost, "/v1/images/generations",
+		bytes.NewBufferString(`{"model":"upstream-image","prompt":"cat"}`))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	s.handleImageGeneration(rec, req)
+
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("status = %d, want 502; body=%s", rec.Code, rec.Body.String())
+	}
+	if rec.Body.Len() == 0 {
+		t.Fatal("502 响应不应为空")
 	}
 }

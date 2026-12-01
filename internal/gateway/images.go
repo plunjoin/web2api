@@ -112,13 +112,29 @@ func (s *Server) handleImageGeneration(w http.ResponseWriter, r *http.Request) {
 			passErr = eng.ServePassthrough(r.Context(), r.Method, path, bytes.NewReader(body), contentType, buf)
 		}
 	}
-	if handled && passErr == nil && buf.status >= 200 && buf.status < 300 && buf.body.Len() > 0 {
-		buf.flushTo(w)
-		return
-	}
-	if handled && passErr != nil {
-		// 透传失败不直接报错：订阅引擎自己就能生成（Flow / AI Studio native）。
-		s.logger.Printf("[images] 上游透传失败 model=%q: %v", modelID, passErr)
+	if handled {
+		if passErr == nil && buf.status >= 200 && buf.status < 300 && buf.body.Len() > 0 {
+			buf.flushTo(w)
+			return
+		}
+		if buf.status < 200 || buf.status >= 300 {
+			// 上游用非 2xx 明确拒绝了请求：原样透传，别再改成 Chat 调用。
+			buf.flushTo(w)
+			return
+		}
+		if passErr != nil {
+			s.logger.Printf("[images] 上游透传失败 model=%q: %v", modelID, passErr)
+			message := redact.Error(passErr)
+			switch {
+			case provider.IsModelDisabled(passErr):
+				writeError(w, http.StatusNotFound, message, "invalid_request_error", "model_unavailable")
+			case provider.IsModelNotFound(passErr):
+				writeError(w, http.StatusNotFound, message, "invalid_request_error", "model_not_found")
+			default:
+				writeError(w, http.StatusBadGateway, "上游转发失败: "+message, "api_error", nil)
+			}
+			return
+		}
 	}
 
 	// 2) 转成内部 Chat 调用。
