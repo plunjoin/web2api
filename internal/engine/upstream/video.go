@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -345,8 +346,13 @@ var minimaxVideoModels = map[string]bool{
 }
 
 func isMiniMaxNativeVideo(baseURL, model string) bool {
-	base := strings.ToLower(baseURL)
-	if !strings.Contains(base, "minimax.io") && !strings.Contains(base, "minimaxi.com") {
+	parsed, err := url.Parse(strings.TrimSpace(baseURL))
+	if err != nil {
+		return false
+	}
+	host := strings.ToLower(parsed.Hostname())
+	if host != "minimax.io" && !strings.HasSuffix(host, ".minimax.io") &&
+		host != "minimaxi.com" && !strings.HasSuffix(host, ".minimaxi.com") {
 		return false
 	}
 	model = strings.TrimSpace(model)
@@ -455,6 +461,12 @@ func (o *OpenAI) submitMiniMaxVideo(ctx context.Context, request VideoRequest) (
 	if err := json.Unmarshal(data, &submit); err != nil {
 		return engine.VideoOperation{}, fmt.Errorf("解析 MiniMax 视频提交响应失败: %w", err)
 	}
+	if submit.BaseResp.StatusCode != 0 {
+		msg := firstNonEmpty(submit.BaseResp.StatusMsg, submit.Error.Message, truncate(data))
+		return engine.VideoOperation{}, fmt.Errorf(
+			"MiniMax 视频提交失败（base_resp.status_code=%d）: %s",
+			submit.BaseResp.StatusCode, msg)
+	}
 	if submit.TaskID == "" {
 		msg := firstNonEmpty(submit.BaseResp.StatusMsg, submit.Error.Message)
 		if msg == "" {
@@ -505,6 +517,12 @@ func (o *OpenAI) pollMiniMaxVideo(ctx context.Context, taskID string) (engine.Vi
 	if err := json.Unmarshal(data, &resp); err != nil {
 		return engine.VideoOperation{}, fmt.Errorf("解析 MiniMax 视频任务失败: %w", err)
 	}
+	if resp.BaseResp.StatusCode != 0 {
+		msg := firstNonEmpty(resp.BaseResp.StatusMsg, truncate(data))
+		return engine.VideoOperation{}, fmt.Errorf(
+			"MiniMax 查询任务失败（base_resp.status_code=%d）: %s",
+			resp.BaseResp.StatusCode, msg)
+	}
 	op := engine.VideoOperation{
 		ID:        minimaxTaskPrefix + firstNonEmpty(resp.Task.ID, taskID),
 		Model:     resp.Task.Model,
@@ -521,6 +539,11 @@ func (o *OpenAI) pollMiniMaxVideo(ctx context.Context, taskID string) (engine.Vi
 		op.Done = true
 		if url := strings.TrimSpace(resp.Task.Content.URL); url != "" {
 			op.File = &engine.VideoFile{ID: url, Name: fileNameFromURL(url), MIME: "video/mp4"}
+		} else {
+			op.Error = &engine.VideoError{
+				Code:    "missing_output",
+				Message: "MiniMax 视频任务成功但未返回视频地址",
+			}
 		}
 	case "failed", "fail", "error", "cancelled", "canceled", "rejected", "expired":
 		// 同 parseVideoOperation：失败写进任务对象，不当成轮询错误返回。

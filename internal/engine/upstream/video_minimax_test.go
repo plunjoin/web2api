@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 )
 
@@ -95,11 +96,71 @@ func TestMiniMaxVideoDetection(t *testing.T) {
 		{"https://api.minimaxi.com", "MiniMax-H3-Lite", true},
 		{"https://api.minimax.io/v1", "MiniMax-H3-Image", false},
 		{"https://openrouter.ai/api", "MiniMax-H3", false},
+		{"https://notminimax.io", "MiniMax-H3", false},
+		{"https://api.minimax.io.evil.example", "MiniMax-H3", false},
+		{"https://minimax.io@evil.example", "MiniMax-H3", false},
+		{"https://api.minimax.io:443/v1", "MiniMax-H3", true},
 	}
 	for _, tc := range cases {
 		if got := isMiniMaxNativeVideo(tc.base, tc.model); got != tc.want {
 			t.Errorf("isMiniMaxNativeVideo(%q,%q) = %v, want %v", tc.base, tc.model, got, tc.want)
 		}
+	}
+}
+
+func TestMiniMaxVideoBaseRespErrors(t *testing.T) {
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/v2/video_generation":
+			_, _ = w.Write([]byte(`{"base_resp":{"status_code":1004,"status_msg":"invalid api key"}}`))
+		case r.Method == http.MethodGet && r.URL.Path == "/v2/query/video_generation/task-404":
+			_, _ = w.Write([]byte(`{"base_resp":{"status_code":1002,"status_msg":"task not found"}}`))
+		default:
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	up := New("test", srv.URL, "key", false, 0)
+	up.baseURL = "https://api.minimax.io"
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	up.http = &http.Client{Transport: &minimaxTestTransport{base: srv.URL, baseTransport: transport}}
+
+	_, err := up.SubmitVideo(context.Background(), VideoRequest{
+		Model: "MiniMax-H3", Prompt: "hello",
+	})
+	if err == nil || !strings.Contains(err.Error(), "1004") || !strings.Contains(err.Error(), "invalid api key") {
+		t.Fatalf("SubmitVideo error = %v, want base_resp error", err)
+	}
+
+	_, err = up.PollVideoForModel(context.Background(), "minimax:task-404", "MiniMax-H3")
+	if err == nil || !strings.Contains(err.Error(), "1002") || !strings.Contains(err.Error(), "task not found") {
+		t.Fatalf("PollVideoForModel error = %v, want base_resp error", err)
+	}
+}
+
+func TestMiniMaxVideoSucceededWithoutURL(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"task":{"id":"task-empty","model":"MiniMax-H3","status":"succeeded","duration":5,"resolution":"768P","content":{"url":""}}}`))
+	}))
+	defer srv.Close()
+
+	up := New("test", srv.URL, "key", false, 0)
+	up.baseURL = "https://api.minimax.io"
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	up.http = &http.Client{Transport: &minimaxTestTransport{base: srv.URL, baseTransport: transport}}
+
+	op, err := up.PollVideoForModel(context.Background(), "minimax:task-empty", "MiniMax-H3")
+	if err != nil {
+		t.Fatalf("PollVideoForModel: %v", err)
+	}
+	if !op.Done || op.File != nil {
+		t.Fatalf("operation = %+v, want done without file", op)
+	}
+	if op.Error == nil || !strings.Contains(op.Error.Message, "未返回视频地址") {
+		t.Fatalf("operation error = %+v, want missing output error", op.Error)
 	}
 }
 
