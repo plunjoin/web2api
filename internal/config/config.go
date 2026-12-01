@@ -265,7 +265,7 @@ func NormalizeEngineName(name string) string {
 	}
 }
 
-// EngineAConfig 引擎A：gemini.google.com 网页版（原生 Go 逆向）。
+// EngineAConfig Gemini 网页版：gemini.google.com（原生 Go 逆向）。
 type EngineAConfig struct {
 	Enabled        bool          `yaml:"enabled"`
 	Proxy          string        `yaml:"proxy"` // 可选 http(s)/socks5 代理
@@ -274,14 +274,14 @@ type EngineAConfig struct {
 	Accounts       []AccountConf `yaml:"accounts"`
 }
 
-// AccountConf 引擎A 的单个账号。
+// AccountConf Gemini 网页版的单个账号。
 type AccountConf struct {
 	Name   string `yaml:"name"`
 	PSID   string `yaml:"psid"`   // __Secure-1PSID
 	PSIDTS string `yaml:"psidts"` // __Secure-1PSIDTS
 }
 
-// EngineBConfig 引擎B：AI Studio。
+// EngineBConfig AI Studio。
 // mode=native（默认）：内置纯 Go 逆向（WAA go 后端，零浏览器依赖），读取 auth 目录账号。
 // mode=upstream：转发到已部署的 OpenAI 兼容服务。
 type EngineBConfig struct {
@@ -301,7 +301,7 @@ type EngineBConfig struct {
 
 	// upstream 模式
 	BaseURL     string `yaml:"base_url"`    // 如 http://127.0.0.1:2048
-	APIKey      string `yaml:"api_key"`     // 引擎B 的 PROXY_API_KEY
+	APIKey      string `yaml:"api_key"`     // AI Studio 的 PROXY_API_KEY
 	Passthrough bool   `yaml:"passthrough"` // 是否透传多模态端点
 }
 

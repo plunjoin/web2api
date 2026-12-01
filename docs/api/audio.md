@@ -2,8 +2,8 @@
 
 | 用途 | 模式与接口 | 输出 |
 | --- | --- | --- |
-| 原生 TTS/音频模型生成 | 引擎 B `native`，`POST /v1/chat/completions` | 聊天 JSON 中的 Markdown 媒体链接 |
-| 文本转语音专用接口 | 引擎 B `upstream` + `passthrough: true`，`POST /v1/audio/speech` | 上游音频二进制，格式由上游决定 |
+| 原生 TTS/音频模型生成 | AI Studio `native`，`POST /v1/chat/completions` | 聊天 JSON 中的 Markdown 媒体链接 |
+| 文本转语音专用接口 | AI Studio `upstream` + `passthrough: true`，`POST /v1/audio/speech` | 上游音频二进制，格式由上游决定 |
 
 `/v1/audio/speech` 是文本转语音接口。音乐生成、实时语音和音频转写是不同能力，不能默认套用同一请求。
 
@@ -59,7 +59,7 @@ curl http://localhost:8800/v1/chat/completions \
 
 ## upstream 模式：文本转语音
 
-需要 `engine_b.enabled: true`、`engine_b.mode: upstream`、`engine_b.passthrough: true`，且配置的上游实现 `/v1/audio/speech`。
+需要 `engine_aistudio.enabled: true`、`engine_aistudio.mode: upstream`、`engine_aistudio.passthrough: true`，且配置的上游实现 `/v1/audio/speech`。
 
 下面是常见 OpenAI 兼容协议示例。替换模型和声音占位值，确认上游支持输出格式后使用。
 

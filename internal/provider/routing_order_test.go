@@ -100,7 +100,7 @@ func TestExplicitRouteDoesNotFailOver(t *testing.T) {
 	}
 }
 
-// mediaChatEngine 是能在 chat 响应里直接带回媒体的测试引擎（引擎B 原生就是这种）。
+// mediaChatEngine 是能在 chat 响应里直接带回媒体的测试引擎（AI Studio 原生就是这种）。
 // 嵌 recordingEngine：调用记录和返回文本在它的 Chat 上，fakeEngine.Chat 不记录、也不返回文本。
 type mediaChatEngine struct{ *recordingEngine }
 
@@ -138,7 +138,9 @@ func TestChatUnclaimedVideoReturnsUnsupportedEndpoint(t *testing.T) {
 	if !engine.IsUnsupportedEndpoint(err) {
 		t.Fatalf("want unsupported_endpoint, got %v", err)
 	}
-	if strings.Contains(err.Error(), "AI Studio") || strings.Contains(err.Error(), "没有符合条件") {
+	// 提示改走 /v1/videos 时可以提到 AI Studio 原生模式（那是替代方案），
+	// 但不能说「没有符合条件的 AI Studio 账户」——责任不在某个引擎的账号上。
+	if strings.Contains(err.Error(), "AI Studio 账户") || strings.Contains(err.Error(), "没有符合条件") {
 		t.Fatalf("unclaimed video must not blame AI Studio accounts: %v", err)
 	}
 	if len(calls) != 0 {

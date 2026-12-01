@@ -20,11 +20,11 @@ type Store struct {
 	db *sql.DB
 }
 
-// Account 账号记录（engine=a：Gemini 网页号；engine=b：AI Studio 号；
-// 其余为订阅引擎：codex / workbuddy 等）。
+// Account 账号记录。engine 是供应商名：geminiweb（Gemini 网页号）、
+// aistudio（AI Studio 号）、flow、custom，以及 codex / workbuddy 等订阅引擎。
 type Account struct {
 	ID          int64  `json:"id"`
-	Engine      string `json:"engine"` // a | b | codex | workbuddy 等
+	Engine      string `json:"engine"` // geminiweb | aistudio | flow | custom | codex | workbuddy 等
 	Label       string `json:"label"`
 	Credentials string `json:"-"` // JSON 字符串（凭据，不对外输出）
 	Enabled     bool   `json:"enabled"`

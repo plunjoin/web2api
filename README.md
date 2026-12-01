@@ -173,7 +173,7 @@ POST   /admin/api/auth/logout                      撤销当前 JWT 会话
 GET    /admin/api/auth/me                          管理员邮箱和昵称
 GET    /admin/api/overview                          总览统计
 GET    /admin/api/accounts                         号池列表（含实时状态）
-POST   /admin/api/accounts                         {engine: a|b, storage_state, label?, email?, locale?, timezone?, proxy?}
+POST   /admin/api/accounts                         {engine: geminiweb|aistudio, storage_state, label?, email?, locale?, timezone?, proxy?}
 POST   /admin/api/accounts/gemini                  兼容入口（自动转换为统一协议）
 POST   /admin/api/accounts/aistudio                兼容入口（自动转换为统一协议）
 PATCH  /admin/api/accounts/{id}                    {enabled: bool}
@@ -370,7 +370,7 @@ Docker 部署可启用 `docker-compose.upgrade.yml`，之后在管理台「系�
 ## 账号从哪来
 
 **统一账号协议**：所有新账号都提交 AI Studio 协议的 `storage-state.json` 到
-`POST /admin/api/accounts`。`engine=b` 直接进入 AI Studio 号池；`engine=a` 会从同一份
+`POST /admin/api/accounts`。`engine=aistudio` 直接进入 AI Studio 号池；`engine=geminiweb` 会从同一份
 状态中提取 `__Secure-1PSID` / `__Secure-1PSIDTS`，进入 Gemini 号池。旧的两个子路径仍可用，
 会自动转换后走统一流程。
 

@@ -12,19 +12,19 @@ import (
 	"web2api/internal/model"
 )
 
-// Engine 引擎B：AI Studio（OpenAI 兼容上游，支持多模态透传）。
+// Engine AI Studio（OpenAI 兼容上游，支持多模态透传）。
 type Engine struct {
 	name string
 	up   *upstream.OpenAI
 }
 
-// NewAIStudio 从配置构建引擎B。
+// NewAIStudio 从配置构建 AI Studio 引擎。
 func New(cfg config.EngineBConfig, timeout time.Duration) (*Engine, error) {
 	if !cfg.Enabled {
 		return nil, nil
 	}
 	if cfg.BaseURL == "" {
-		return nil, errors.New("引擎B 未配置 base_url")
+		return nil, errors.New("AI Studio 未配置 base_url")
 	}
 	up := upstream.New("aistudio", cfg.BaseURL, cfg.APIKey, cfg.Passthrough, timeout)
 	return &Engine{name: "aistudio", up: up}, nil

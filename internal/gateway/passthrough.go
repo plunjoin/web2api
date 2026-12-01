@@ -14,7 +14,7 @@ import (
 // handlePassthrough 将多模态端点透传到上游。
 // 覆盖路径：/v1/images/*、/v1/videos/*、/v1/audio/*、/v1/music/*、/v1/files/*、/v1/embeddings/*
 // 路由顺序：请求体 model 命中订阅/custom 引擎目录时，转发到对应第三方 Key 上游；
-// 否则回退引擎B（仅 upstream 模式）。其中 POST /v1/music/generations 与 /v1/audio/generations
+// 否则回退 AI Studio（仅 upstream 模式）。其中 POST /v1/music/generations 与 /v1/audio/generations
 // 支持双向打通：上游不支持原生透传时自动转为内部 Chat 调用生成音频。
 func (s *Server) handlePassthrough(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path

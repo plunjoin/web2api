@@ -16,9 +16,9 @@ server:
   log_console: true                   # 同时输出到 stdout（systemd/Docker 采集）
 
 routing:
-  default_engine: "auto"           # auto | a | b | codex | workbuddy | custom
-  engine_a_models: []              # 显式强制走引擎A 的模型（支持前缀与 * 通配）
-  engine_b_models: []              # 显式强制走引擎B 的模型
+  default_engine: "auto"           # auto | geminiweb | aistudio | codex | workbuddy | workbuddy-ai | teleagent | flow | custom
+  engine_geminiweb_models: []      # 显式强制走 Gemini Web 的模型（支持前缀与 * 通配）
+  engine_aistudio_models: []       # 显式强制走 AI Studio 的模型
   engine_models:                    # 订阅/第三方引擎的强制路由模型
     codex: []                      # 例：["gpt-*"]
     workbuddy: []                  # 例：["auto-chat"]
@@ -26,11 +26,11 @@ routing:
     custom: []                     # 例：["gpt-4o", "claude-*"]
 
 # ------------------------------------------------------------
-# 引擎A：gemini.google.com 网页版（Go 原生逆向，Cookie 会话）
+# Gemini Web：gemini.google.com 网页版（Go 原生逆向，Cookie 会话）
 # 这里的 accounts 是首次启动的种子，会自动迁移进数据库；
-# 日常加号/换Cookie统一使用引擎B协议的 storage-state（管理台会自动转换）
+# 日常加号/换Cookie统一使用 AI Studio 协议的 storage-state（管理台会自动转换）
 # ------------------------------------------------------------
-engine_a:
+engine_geminiweb:
   enabled: true
   proxy: ""                        # 访问 Google 需要的代理，如 http://127.0.0.1:7890
   refresh_seconds: 600
@@ -38,7 +38,7 @@ engine_a:
   accounts: []                     # 例：- name: "主号"  psid: ""  psidts: ""
 
 # ------------------------------------------------------------
-# 引擎B：AI Studio（两种模式）
+# AI Studio（两种模式）
 #
 # mode=native（推荐，默认）：内置纯 Go 逆向（AI Studio 私有协议 + WAA go 后端），
 #   零浏览器、零外部服务依赖。auth 目录放账号凭据（storage-state.json）；
@@ -46,7 +46,7 @@ engine_a:
 #
 # mode=upstream：转发到任意 OpenAI 兼容服务。
 # ------------------------------------------------------------
-engine_b:
+engine_aistudio:
   enabled: true
   mode: "native"
 
@@ -83,8 +83,8 @@ gemini_api:
 # custom：管理台填 base_url + api_key（OpenAI 兼容）。
 # 默认启用；也可在下方用种子账号，或完全在管理台动态加号。
 #
-# 模型路由：显式配置 > 订阅/custom 目录精确命中 > 多模态关键词走引擎B >
-# auto 回退引擎B。落到引擎B且模型不在目录时，改用目录第一个可用模型。
+# 模型路由：显式配置 > 订阅/custom 目录精确命中 > 多模态关键词走 AI Studio >
+# auto 回退 AI Studio。落到 AI Studio 且模型不在目录时，改用目录第一个可用模型。
 # 也可用上面的 routing.engine_models 或 routing.default_engine 显式指定。
 # ------------------------------------------------------------
 engines:

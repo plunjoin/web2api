@@ -179,7 +179,7 @@ func addMediaPassthroughDocs(paths, schemas map[string]any) {
 	image := mediaPassthroughOperation("图片", "图片生成（OpenAI 兼容）", "ImageGenerationRequest")
 	image["description"] = `两条路都通：
 
-1. 上游自己实现了 /v1/images/generations（engine_b.mode=upstream、passthrough=true，或第三方 Key 上游）——请求原样转发，响应沿用上游结构。
+1. 上游自己实现了 /v1/images/generations（engine_aistudio.mode=upstream、passthrough=true，或第三方 Key 上游）——请求原样转发，响应沿用上游结构。
 2. 上游只有「生成」能力（Google Flow、AI Studio native）——网关转为内部生成调用，返回标准 {"created":…,"data":[{"b64_json":…}]} 结构；此时 size 会折算成宽高比，n 会按张数多次生成。
 
 ` + "```bash\n" + `curl http://localhost:8800/v1/images/generations \
@@ -194,7 +194,7 @@ func addMediaPassthroughDocs(paths, schemas map[string]any) {
 	image["responses"].(map[string]any)["200"] = map[string]any{"description": "上游图片结果（下方为常见 OpenAI 兼容结构）", "content": map[string]any{"application/json": map[string]any{"schema": map[string]any{"$ref": "#/components/schemas/ImageGenerationResponse"}, "examples": map[string]any{"base64": mediaExample("Base64 图片（内容已省略）", map[string]any{"created": 1760000000, "data": []any{map[string]any{"b64_json": "<图片Base64>"}}}), "url": mediaExample("图片 URL", map[string]any{"created": 1760000000, "data": []any{map[string]any{"url": "https://example.com/image.png"}}})}}}}
 	paths["/v1/images/generations"] = map[string]any{"post": image}
 	audio := mediaPassthroughOperation("音频", "语音生成（upstream 专用接口）", "AudioSpeechRequest")
-	audio["description"] = `前提：engine_b.enabled=true、mode=upstream、passthrough=true，且 base_url 对应的上游实现 /v1/audio/speech。native 模式调用此路径返回 502；原生音频生成请使用 /v1/chat/completions。
+	audio["description"] = `前提：engine_aistudio.enabled=true、mode=upstream、passthrough=true，且 base_url 对应的上游实现 /v1/audio/speech。native 模式调用此路径返回 502；原生音频生成请使用 /v1/chat/completions。
 
 这是文本转语音示例。替换模型和声音占位值，确认上游支持输出格式后使用；音乐生成或实时语音需上游另有对应协议。网关原样转发请求体，参数范围和默认值由上游定义。
 
@@ -212,7 +212,7 @@ func addMediaPassthroughDocs(paths, schemas map[string]any) {
 	for _, path := range []string{"/v1/images/{path}", "/v1/audio/{path}", "/v1/files/{path}", "/v1/embeddings/{path}"} {
 		item := paths[path].(map[string]any)
 		item["parameters"] = []any{map[string]any{"name": "path", "in": "path", "required": true, "description": "上游端点后缀，字段、方法和响应以对应上游文档为准。", "schema": map[string]any{"type": "string"}}}
-		item["post"].(map[string]any)["description"] = "仅 engine_b.mode=upstream 且 passthrough=true 可用，需上游实现对应端点。图片生成见 /v1/images/generations（原生与透传都支持），语音生成见 /v1/audio/speech；native 模式媒体生成见 /v1/chat/completions。"
+		item["post"].(map[string]any)["description"] = "仅 engine_aistudio.mode=upstream 且 passthrough=true 可用，需上游实现对应端点。图片生成见 /v1/images/generations（原生与透传都支持），语音生成见 /v1/audio/speech；native 模式媒体生成见 /v1/chat/completions。"
 	}
 }
 

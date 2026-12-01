@@ -1,5 +1,5 @@
-// Package engine 定义引擎抽象。引擎A（gemini.google.com 网页版原生逆向）
-// 与引擎B（AI Studio / 任意 OpenAI 兼容服务）都实现本接口，由网关统一调度。
+// Package engine 定义引擎抽象。Gemini 网页版（gemini.google.com 原生逆向）、
+// AI Studio、订阅引擎与第三方 OpenAI 兼容服务都实现本接口，由网关统一调度。
 package engine
 
 import (
@@ -12,7 +12,7 @@ import (
 
 // Engine 统一引擎接口。
 type Engine interface {
-	// Name 引擎标识：a / b。
+	// Name 引擎标识：geminiweb / aistudio / flow / custom 等。
 	Name() string
 	// Describe 引擎说明。
 	Describe() string
@@ -33,7 +33,7 @@ type Engine interface {
 }
 
 // ChatMediaEngine 可选能力：能在 /v1/chat/completions 的文本响应里直接带回
-// 音频/图片等媒体。目前只有引擎B 原生模式支持（把 inline data 转成 data URI）。
+// 音频/图片等媒体。目前只有 AI Studio 原生模式支持（把 inline data 转成 data URI）。
 // 第三方 OpenAI 兼容端点不支持——它们的 chat 只能返回文本，音乐/视频模型
 // 硬发过去会被上游以 “Unhandled generated data mime type: audio/mpeg” 拒掉。
 type ChatMediaEngine interface {

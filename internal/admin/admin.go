@@ -246,7 +246,7 @@ func openAPISpec() map[string]any {
 			"/admin/api/upgrade/check": map[string]any{"post": map[string]any{"tags": []string{"概览"}, "summary": "检查并拉取最新镜像", "responses": map[string]any{"202": response("镜像检查已启动"), "409": response("已有任务运行"), "503": response("部署不支持升级")}}},
 			"/admin/api/accounts": map[string]any{
 				"get":  map[string]any{"tags": []string{"账号"}, "summary": "列出账号", "responses": map[string]any{"200": response("账号列表")}},
-				"post": map[string]any{"tags": []string{"账号"}, "summary": "按引擎2协议添加账号", "description": "所有账号统一提交 storage_state；engine=a 时从其中提取 Gemini Cookie。", "requestBody": body("AccountInput"), "responses": map[string]any{"200": response("账号已创建"), "400": response("参数错误")}},
+				"post": map[string]any{"tags": []string{"账号"}, "summary": "按 AI Studio 协议添加账号", "description": "所有账号统一提交 storage_state；engine=geminiweb 时从其中提取 Gemini Cookie。", "requestBody": body("AccountInput"), "responses": map[string]any{"200": response("账号已创建"), "400": response("参数错误")}},
 			},
 			"/admin/api/accounts/gemini":   map[string]any{"post": map[string]any{"tags": []string{"账号"}, "summary": "添加 Gemini 账号", "requestBody": body("GeminiAccountInput"), "responses": map[string]any{"200": response("账号已创建"), "400": response("参数错误")}}},
 			"/admin/api/accounts/aistudio": map[string]any{"post": map[string]any{"tags": []string{"账号"}, "summary": "添加 AI Studio 账号", "requestBody": body("AIStudioAccountInput"), "responses": map[string]any{"200": response("账号已创建"), "400": response("参数错误")}}},
@@ -407,17 +407,17 @@ func (a *API) handleOverview(w http.ResponseWriter, r *http.Request) {
 	since := time.Now().AddDate(0, 0, -1).Unix()
 	usage, _ := a.st.UsageSummary(since)
 
-	var readyA, readyB, totalReqs int64
+	var readyGeminiWeb, readyAIStudio, totalReqs int64
 	readyByEngine := map[string]int64{}
 	for _, acc := range accounts {
 		switch acc.Engine {
 		case "a", "geminiweb":
 			if acc.Live.Ready {
-				readyA++
+				readyGeminiWeb++
 			}
 		case "b", "aistudio":
 			if acc.Live.Ready {
-				readyB++
+				readyAIStudio++
 			}
 		default:
 			if acc.Live.Ready {
@@ -451,9 +451,9 @@ func (a *API) handleOverview(w http.ResponseWriter, r *http.Request) {
 	resp := map[string]any{
 		"platform":             platform,
 		"accounts_total":       len(accounts),
-		"accounts_ready":       readyA + readyB,
-		"engine_a_ready":       readyA,
-		"engine_b_ready":       readyB,
+		"accounts_ready":       readyGeminiWeb + readyAIStudio,
+		"engine_geminiweb_ready": readyGeminiWeb,
+		"engine_aistudio_ready":  readyAIStudio,
 		"keys_total":           len(keys),
 		"requests_24h":         totalReqs,
 		"metered_requests_24h": metered24h,
@@ -480,7 +480,7 @@ func (a *API) handleStatus(w http.ResponseWriter, r *http.Request) {
 // ==================== 账号 ====================
 
 // handleAddAccount 是统一账号添加入口。旧的 /gemini 和 /aistudio 接口
-// 仍可使用，但新的协议只接受引擎2的 storage-state 格式。
+// 仍可使用，但新的协议只接受 AI Studio 的 storage-state 格式。
 func (a *API) handleAddAccount(w http.ResponseWriter, r *http.Request) {
 	var req provider.AccountInput
 	if err := readJSON(r, &req); err != nil {
@@ -515,7 +515,7 @@ func (a *API) handleAddGemini(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "label、psid、psidts 均不能为空"})
 		return
 	}
-	// 兼容旧字段：先转换成引擎2 storage-state，再走统一入口。
+	// 兼容旧字段：先转换成 AI Studio storage-state，再走统一入口。
 	state, _ := json.Marshal(map[string]any{"cookies": []map[string]any{
 		{"name": "__Secure-1PSID", "value": req.PSID, "domain": ".google.com", "path": "/", "secure": true},
 		{"name": "__Secure-1PSIDTS", "value": req.PSIDTS, "domain": ".google.com", "path": "/", "secure": true},
@@ -590,7 +590,7 @@ func (a *API) handlePatchAccount(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
-// handleUpdateCredentials 更新账号凭据：引擎A 为 Gemini Cookie（psid/psidts），
+// handleUpdateCredentials 更新账号凭据：Gemini 网页版为 Gemini Cookie（psid/psidts），
 // 订阅/第三方引擎为 credentials 凭据对象。
 func (a *API) handleUpdateCredentials(w http.ResponseWriter, r *http.Request) {
 	id, err := pathID(r)

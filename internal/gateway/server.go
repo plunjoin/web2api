@@ -10,7 +10,7 @@
 //	/admin/api/*               — 管理 REST API（JWT + Redis 会话）
 //	GET  /v1/docs              — 对外 API OpenAPI 3.1 文档
 //	POST /v1/images/generations — OpenAI 兼容图片生成（原生透传或内部生成）
-//	/v1/images|videos|audio|files/* — 多模态透传（仅 upstream 模式引擎B）
+//	/v1/images|videos|audio|files/* — 多模态透传（仅 upstream 模式的 AI Studio）
 package gateway
 
 import (

@@ -21,7 +21,7 @@ import (
 	"web2api/internal/model"
 )
 
-// NativeEngine 引擎B：内置纯 Go 逆向（AI Studio 私有协议 + WAA go 后端）。
+// NativeEngine AI Studio 原生模式：内置纯 Go 逆向（AI Studio 私有协议 + WAA go 后端）。
 // 组装链：AccountStore → AccountPool → 固定出口头 → MakerSuiteHTTPTransport
 // → 每账号懒启动 WAA Go Worker → WorkerProtectedTransport → Client → PooledService
 type NativeEngine struct {
@@ -55,7 +55,7 @@ type NativeEngine struct {
 	declExpire time.Time
 }
 
-// NewNativeAIStudio 构建原生引擎B（不发起网络请求，Init 时才装配）。
+// NewNativeAIStudio 构建原生 AI Studio 引擎（不发起网络请求，Init 时才装配）。
 func NewNative(cfg config.EngineBConfig) (*NativeEngine, error) {
 	if !cfg.Enabled {
 		return nil, nil
@@ -438,7 +438,7 @@ func (e *NativeEngine) buildGenerateRequest(req model.ChatRequest) (GenerateRequ
 // generate 执行一次生成并消费事件流。
 func (e *NativeEngine) generate(ctx context.Context, req model.ChatRequest, sink model.StreamSink) (*model.ChatResult, error) {
 	if e.service == nil {
-		return nil, errors.New("引擎B 未初始化")
+		return nil, errors.New("AI Studio 未初始化")
 	}
 	if sink == nil {
 		sink = model.TextSink(nil)
@@ -637,7 +637,7 @@ func (e *NativeEngine) ChatStreamSink(ctx context.Context, req model.ChatRequest
 // 独立的 AI Studio RPC，必须通过 PooledService 取得账号租约后调用。
 func (e *NativeEngine) GenerateVideo(ctx context.Context, request VideoRequest) (VideoOperation, error) {
 	if e.service == nil {
-		return VideoOperation{}, errors.New("引擎B 未初始化")
+		return VideoOperation{}, errors.New("AI Studio 未初始化")
 	}
 	return e.service.GenerateVideo(ctx, request)
 }
@@ -645,7 +645,7 @@ func (e *NativeEngine) GenerateVideo(ctx context.Context, request VideoRequest) 
 // GetGenerateVideoOperation 查询 Veo 长任务状态。
 func (e *NativeEngine) GetGenerateVideoOperation(ctx context.Context, operationID string) (VideoOperation, error) {
 	if e.service == nil {
-		return VideoOperation{}, errors.New("引擎B 未初始化")
+		return VideoOperation{}, errors.New("AI Studio 未初始化")
 	}
 	return e.service.GetGenerateVideoOperation(ctx, operationID)
 }
@@ -653,7 +653,7 @@ func (e *NativeEngine) GetGenerateVideoOperation(ctx context.Context, operationI
 // DownloadVideoFile 下载已完成 Veo 任务绑定的媒体文件。
 func (e *NativeEngine) DownloadVideoFile(ctx context.Context, fileID string) (MediaStream, error) {
 	if e.service == nil {
-		return MediaStream{}, errors.New("引擎B 未初始化")
+		return MediaStream{}, errors.New("AI Studio 未初始化")
 	}
 	return e.service.DownloadFile(ctx, fileID)
 }
@@ -663,7 +663,7 @@ func (e *NativeEngine) Passthrough() bool { return false }
 
 // ServePassthrough 原生模式不支持透传。
 func (e *NativeEngine) ServePassthrough(ctx context.Context, method, path string, body io.Reader, contentType string, w engine.PassthroughWriter) error {
-	return errors.New("引擎B 原生模式不使用透传：图片模型走 /v1/chat/completions（模型见 /v1/models）")
+	return errors.New("AI Studio 原生模式不使用透传：图片模型走 /v1/chat/completions（模型见 /v1/models）")
 }
 
 // Status 引擎与账号状态。
@@ -802,7 +802,7 @@ func (e *NativeEngine) AttachOrAdd(id, email, storageJSON, locale, timezone, pro
 // RefreshAccountModels 刷新指定账号的模型目录（健康检查用）。
 func (e *NativeEngine) RefreshAccountModels(ctx context.Context, accountID string) ([]Model, error) {
 	if e.service == nil {
-		return nil, errors.New("引擎B 未初始化")
+		return nil, errors.New("AI Studio 未初始化")
 	}
 	models, err := e.service.RefreshAccountModels(ctx, accountID)
 	if err != nil {
@@ -817,7 +817,7 @@ func (e *NativeEngine) RefreshAccountModels(ctx context.Context, accountID strin
 // AddAccount 添加 AI Studio 账号（凭据为 storage-state JSON 文本）。
 func (e *NativeEngine) AddAccount(id, email, storageJSON, locale, timezone, proxy string) error {
 	if e.rootDir == "" {
-		return errors.New("engine_b.auth_states 未配置")
+		return errors.New("engine_aistudio.auth_states 未配置")
 	}
 	var state StorageState
 	if err := json.Unmarshal([]byte(storageJSON), &state); err != nil {

@@ -89,7 +89,7 @@ func NewUnsupportedEndpoint(model, kind string) error {
 	return &UnsupportedEndpointError{
 		Model: name,
 		Kind:  kind,
-		Detail: fmt.Sprintf("模型 %q 是%s模型，/v1/chat/completions 只能返回文本，上游会直接拒绝（如 Unhandled generated data mime type: audio/mpeg）。请改用 %s；或启用引擎B 原生模式（它可以在 chat 响应里直接带回媒体）",
+		Detail: fmt.Sprintf("模型 %q 是%s模型，/v1/chat/completions 只能返回文本，上游会直接拒绝（如 Unhandled generated data mime type: audio/mpeg）。请改用 %s；或启用 AI Studio 原生模式（它可以在 chat 响应里直接带回媒体）",
 			name, KindLabel(kind), EndpointForKind(kind)),
 	}
 }

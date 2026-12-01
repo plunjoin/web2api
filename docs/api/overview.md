@@ -37,7 +37,7 @@ curl http://localhost:8800/v1/docs > openapi.json
 
 把 `openapi.json` 导入 Postman、Insomnia、Swagger UI 或其他 OpenAPI 工具即可生成交互式接口页面。文档 JSON 与服务端代码一起生成，字段和响应会随版本同步。
 
-文档内包含生成接口的参数说明、请求与响应示例和 cURL 命令。按用途阅读：[视频生成](/api/videos)、[图片生成](/api/images)、[音频生成](/api/audio)。原生模式是默认配置。`/v1/images/generations` 对 Google Flow 和 AI Studio native 可用；语音专用透传端点仍需要启用 `engine_b.mode: upstream`、`passthrough: true`，参数及响应以实际配置的上游为准。
+文档内包含生成接口的参数说明、请求与响应示例和 cURL 命令。按用途阅读：[视频生成](/api/videos)、[图片生成](/api/images)、[音频生成](/api/audio)。原生模式是默认配置。`/v1/images/generations` 对 Google Flow 和 AI Studio native 可用；语音专用透传端点仍需要启用 `engine_aistudio.mode: upstream`、`passthrough: true`，参数及响应以实际配置的上游为准。
 
 ## Gemini 官方协议对照
 

@@ -1,7 +1,7 @@
 // web2api：多引擎号池管理网关（Go 实现）
 //
-// 引擎A：gemini.google.com 网页版原生逆向（Cookie 会话）
-// 引擎B：aistudio.google.com 原生逆向（WAA go 后端）或 OpenAI 兼容上游
+// Gemini Web：gemini.google.com 网页版原生逆向（Cookie 会话）
+// AI Studio：aistudio.google.com 原生逆向（WAA go 后端）或 OpenAI 兼容上游
 // 号池管理：SQLite 存储 + Web 管理台（/admin）+ REST 管理 API（/admin/api/*）
 //   - API Key 分发 + 按维度用量统计，参考 sub2api 的平台形态。
 package main

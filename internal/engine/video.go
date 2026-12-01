@@ -48,7 +48,7 @@ type VideoRequest struct {
 	AccountID string
 	// ImageURLs 参考图（文生图/图生视频的首帧）。
 	ImageURLs []string
-	// RecoverWAARuntime 由引擎A的 WAA 插件使用，Flow 忽略。
+	// RecoverWAARuntime 由 AI Studio 原生模式的 WAA 插件使用，其它引擎忽略。
 	RecoverWAARuntime func(context.Context, string, error) (bool, error)
 }
 

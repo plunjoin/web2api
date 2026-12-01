@@ -27,7 +27,7 @@ services:
     volumes:
       # 持久化数据：SQLite 库
       - web2api-data:/app/data
-      # 引擎B 账号凭据目录（auth/ 下的 storage-state.json）
+      # AI Studio 账号凭据目录（auth/ 下的 storage-state.json）
       - web2api-auth:/app/auth
 
     healthcheck:

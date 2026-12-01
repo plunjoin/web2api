@@ -542,7 +542,7 @@ func TestSnapshotOwnerKeepsModelOutOfAutoFallback(t *testing.T) {
 	}
 }
 
-// 快照归属只认订阅/custom 引擎：引擎A/B 的快照行过期时不能把实时目录还
+// 快照归属只认订阅/custom 引擎：Gemini 网页版 / AI Studio 的快照行过期时不能把实时目录还
 // 承接着的同名模型钉死在过期归属上，auto 兜底与跨引擎备胎要照常工作。
 func TestSnapshotOwnerIgnoresABEngines(t *testing.T) {
 	st, err := store.Open(filepath.Join(t.TempDir(), "t.db"))
@@ -563,7 +563,7 @@ func TestSnapshotOwnerIgnoresABEngines(t *testing.T) {
 		&staticEngine{name: "aistudio", ready: true, models: []string{"gemini-flash"}},
 	)
 	m.st = st
-	// gemini-pro 不在任何实时目录里：过期快照归属（geminiweb，引擎A/B）不认领，
+	// gemini-pro 不在任何实时目录里：过期快照归属（geminiweb，Gemini 网页版 / AI Studio）不认领，
 	// 落入 auto 兜底交给就绪的 aistudio。
 	eng, owned := m.pickEngine("gemini-pro")
 	if eng == nil || eng.Name() != "aistudio" || owned {

@@ -1,6 +1,6 @@
 # 图片生成
 
-先确认引擎 B 的模式。默认 `native` 模式使用聊天接口；`/v1/images/generations` 需要 `upstream` 模式、开启透传，并且上游实现该接口。
+先确认 AI Studio 的模式。默认 `native` 模式使用聊天接口；`/v1/images/generations` 需要 `upstream` 模式、开启透传，并且上游实现该接口。
 
 | 模式 | 请求接口 | 结果位置 |
 | --- | --- | --- |
@@ -94,7 +94,7 @@ Nano Banana 新 ID、各模型思考等级、参考图数量和视频生图限�
 配置条件：
 
 ```yaml
-engine_b:
+engine_aistudio:
   enabled: true
   mode: upstream
   base_url: http://127.0.0.1:2048

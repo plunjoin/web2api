@@ -27,8 +27,6 @@ interface Overview {
   }
   accounts_total: number
   accounts_ready: number
-  engine_a_ready: number
-  engine_b_ready: number
   [key: `engine_${string}_ready`]: number
   keys_total: number
   requests_24h: number

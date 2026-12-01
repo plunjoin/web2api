@@ -19,8 +19,7 @@ curl http://localhost:8800/v1/models \
       "id": "gemini-2.5-flash",
       "object": "model",
       "display_name": "Gemini 2.5 Flash",
-      "available": true,
-      "engine": "a"
+      "available": true
     }
   ]
 }
@@ -36,8 +35,8 @@ curl http://localhost:8800/v1/models \
 {
   "status": "ok",
   "uptime": "2h31m",
-  "engine_a": true,
-  "engine_b": true
+  "engine_geminiweb": true,
+  "engine_aistudio": true
 }
 ```
 

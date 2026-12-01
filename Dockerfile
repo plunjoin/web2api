@@ -56,7 +56,7 @@ WORKDIR /app
 # 拷贝二进制
 COPY --from=builder /out/web2api /app/web2api
 
-# 数据目录（SQLite 库含 Cookie 会话、引擎B auth 凭据）
+# 数据目录（SQLite 库含 Cookie 会话、AI Studio auth 凭据）
 # 由 docker-compose volumes 或 -v 持久化
 RUN mkdir -p /app/data /app/auth
 

@@ -17,7 +17,7 @@ import (
 	"web2api/internal/store"
 )
 
-// geminiAccount 引擎A 池内账号。
+// geminiAccount Gemini 网页版池内账号。
 type geminiAccount struct {
 	id      string
 	label   string
@@ -26,7 +26,7 @@ type geminiAccount struct {
 	cancel  context.CancelFunc
 }
 
-// Engine 引擎A：gemini.google.com 网页版原生逆向账号池（支持运行时增删启停）。
+// Engine Gemini 网页版账号池（gemini.google.com 原生逆向，支持运行时增删启停）。
 type Engine struct {
 	name    string
 	proxy   string
@@ -47,7 +47,7 @@ type Engine struct {
 // SetAccountOrder 实现 engine.AccountOrderer：管理台保存的账号顺序优先于轮询。
 func (e *Engine) SetAccountOrder(ids []string) { e.order.Set(ids) }
 
-// NewGeminiWeb 构建引擎A（账号通过 AddAccount 动态注入）。
+// NewGeminiWeb 构建 Gemini 网页版引擎（账号通过 AddAccount 动态注入）。
 func New(cfg config.EngineAConfig) (*Engine, error) {
 	// 允许测试、嵌入式调用和手写配置省略这些值；避免零值 duration
 	// 让后台初始化立即超时或自动续期循环失效。
@@ -411,7 +411,7 @@ func (e *Engine) Chat(ctx context.Context, req model.ChatRequest) (*model.ChatRe
 	prompt := messagesToPrompt(req.Messages)
 	accounts := e.candidates(ctx)
 	if len(accounts) == 0 {
-		return nil, errors.New("引擎A 无可用账号（未添加账号、初始化中或配额耗尽）")
+		return nil, errors.New("Gemini 网页版无可用账号（未添加账号、初始化中或配额耗尽）")
 	}
 	var lastErr error
 	for _, acc := range accounts {
@@ -430,7 +430,7 @@ func (e *Engine) ChatStream(ctx context.Context, req model.ChatRequest, onDelta 
 	prompt := messagesToPrompt(req.Messages)
 	accounts := e.candidates(ctx)
 	if len(accounts) == 0 {
-		return nil, errors.New("引擎A 无可用账号（未添加账号、初始化中或配额耗尽）")
+		return nil, errors.New("Gemini 网页版无可用账号（未添加账号、初始化中或配额耗尽）")
 	}
 	var lastErr error
 	for _, acc := range accounts {
@@ -444,12 +444,12 @@ func (e *Engine) ChatStream(ctx context.Context, req model.ChatRequest, onDelta 
 	return nil, lastErr
 }
 
-// Passthrough 引擎A 不支持多模态透传。
+// Passthrough Gemini 网页版不支持多模态透传。
 func (e *Engine) Passthrough() bool { return false }
 
 // ServePassthrough 不适用。
 func (e *Engine) ServePassthrough(ctx context.Context, method, path string, body io.Reader, contentType string, w engine.PassthroughWriter) error {
-	return errors.New("引擎A 不支持多模态透传")
+	return errors.New("Gemini 网页版不支持多模态透传")
 }
 
 // Status 引擎状态（旧接口保留）。

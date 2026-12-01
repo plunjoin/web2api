@@ -3,7 +3,7 @@
 多模态透传按两级路由：
 
 1. **按模型路由（优先）**：请求体 `model` 命中订阅/custom 引擎目录时，转发到拥有该模型的第三方 Key 上游（OpenAI 兼容）。原生模式下即可使用，例如把 Google AI Studio 的 API Key 作为 custom 账号添加后，`/v1/embeddings` 可直接调用 `gemini-embedding-*`。目录匹配对 `models/` 前缀宽松（Google 目录 id 带前缀，裸名同样命中）。
-2. **引擎 B upstream 模式回退**：模型未命中目录时，在 `mode: upstream` 且 `passthrough: true` 时透传到配置的 OpenAI 兼容上游。对应上游必须实现这些端点：
+2. **AI Studio upstream 模式回退**：模型未命中目录时，在 `mode: upstream` 且 `passthrough: true` 时透传到配置的 OpenAI 兼容上游。对应上游必须实现这些端点：
 
 | 路径 | 用途 |
 | --- | --- |

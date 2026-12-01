@@ -80,7 +80,7 @@ POST /admin/api/upgrade        启动独立升级任务
 | 卷 | 容器路径 | 内容 |
 |----|----------|------|
 | `web2api-data` | `/app/data` | SQLite 库（号池账号、API Key、用量） |
-| `web2api-auth` | `/app/auth` | 引擎B 账号凭据（storage-state.json） |
+| `web2api-auth` | `/app/auth` | AI Studio 账号凭据（storage-state.json） |
 
 > 卷由 Docker 管理，`docker compose down` 不删除；`docker compose down -v` 才清除。
 
@@ -92,8 +92,8 @@ POST /admin/api/upgrade        启动独立升级任务
 |------|--------|------|
 | `WEB2API_PORT` | `8800` | 宿主机暴露端口 |
 | `WEB2API_API_KEYS` | `sk-web2api` | 种子 Key（逗号分隔多个） |
-| `WEB2API_DEFAULT_ENGINE` | `auto` | 路由：auto / a / b |
-| `WEB2API_PROXY` | （空） | 代理地址（引擎A 访问 Google） |
+| `WEB2API_DEFAULT_ENGINE` | `auto` | 路由：auto / geminiweb / aistudio / codex / workbuddy / workbuddy-ai / teleagent / flow / custom |
+| `WEB2API_PROXY` | （空） | 代理地址（Gemini Web 访问 Google） |
 
 ## 常用操作
 
@@ -136,5 +136,5 @@ docker run -d --name web2api \
 - **Docker Desktop**（Windows/Mac）：`http://host.docker.internal:7890`
 - **Linux**：`http://<宿主机内网IP>:7890` 或加 `--network host`
 
-引擎A 需要访问 `gemini.google.com`，引擎B 需要访问 `aistudio.google.com`，
+Gemini Web 需要访问 `gemini.google.com`，AI Studio 需要访问 `aistudio.google.com`，
 部署在国内服务器时务必配置代理。

@@ -31,7 +31,7 @@ const (
 	StatusTempUnavailable = 1014
 )
 
-// Client 引擎A 的单账号客户端。
+// Client Gemini 网页版的单账号客户端。
 type Client struct {
 	mu sync.Mutex
 

@@ -32,7 +32,7 @@ type Manager struct {
 	st  *store.Store
 	cfg *config.Config
 
-	// 引擎A/B 为历史双引擎，保留专用字段以兼容 Veo 等能力接口。
+	// Gemini 网页与 AI Studio 引擎，保留专用字段以兼容它们各自的能力接口。
 	engineA *geminiweb.Engine
 	engineB initializableEngine
 
@@ -70,7 +70,7 @@ type Manager struct {
 	snapLoadedAt time.Time
 }
 
-// accountPool 有账号池的引擎统一接口（引擎A/B 与订阅引擎都实现）。
+// accountPool 有账号池的引擎统一接口（Gemini 网页版 / AI Studio 与订阅引擎都实现）。
 type accountPool interface {
 	RemoveAccount(engineID string) error
 	SetEnabled(engineID string, enabled bool) error
@@ -146,7 +146,7 @@ type AccountOverview struct {
 	Provider string `json:"provider,omitempty"`
 }
 
-// AccountInput 是统一账号添加协议。引擎A/B 沿用 storage-state JSON；
+// AccountInput 是统一账号添加协议。Gemini 网页版 / AI Studio 沿用 storage-state JSON；
 // 订阅引擎（codex/workbuddy 等）使用 credentials JSON 对象。
 type AccountInput struct {
 	Engine       string          `json:"engine"`
@@ -178,7 +178,7 @@ func NewManager(cfg *config.Config, st *store.Store) (*Manager, error) {
 	if cfg.GeminiWeb.Enabled {
 		ea, err := geminiweb.New(cfg.GeminiWeb)
 		if err != nil {
-			return nil, fmt.Errorf("引擎A 初始化失败: %w", err)
+			return nil, fmt.Errorf("Gemini 网页版初始化失败: %w", err)
 		}
 		m.engineA = ea
 		ea.SetStore(st)
@@ -237,7 +237,7 @@ func NewManager(cfg *config.Config, st *store.Store) (*Manager, error) {
 		m.register(ec.Name(), ec, ec)
 	}
 	if m.engineA == nil && m.engineB == nil && !cfg.GeminiAPI.Enabled && len(m.engines) == 0 {
-		return nil, errors.New("至少启用一个后端（engine_a、engine_b、engines 或 gemini_api）")
+		return nil, errors.New("至少启用一个后端（engine_geminiweb、engine_aistudio、engines 或 gemini_api）")
 	}
 	return m, nil
 }
@@ -245,10 +245,10 @@ func NewManager(cfg *config.Config, st *store.Store) (*Manager, error) {
 // Init 初始化各引擎并装配号池。
 func (m *Manager) Init(ctx context.Context) error {
 	var errs []string
-	// 引擎A 无需整体初始化：账号由 bootstrapAccounts 动态注入并异步自检
+	// Gemini 网页版无需整体初始化：账号由 bootstrapAccounts 动态注入并异步自检
 	if m.engineB != nil {
 		if err := m.engineB.Init(ctx); err != nil {
-			errs = append(errs, "引擎B: "+err.Error())
+			errs = append(errs, "AI Studio: "+err.Error())
 		}
 	}
 	if err := m.bootstrapAccounts(ctx); err != nil {
@@ -598,7 +598,7 @@ func (m *Manager) EngineReady(name string) bool {
 	return eng.Ready()
 }
 
-// EngineReadyMap 全部引擎的就绪状态（engine_a/engine_b 含在其中）。
+// EngineReadyMap 全部引擎的就绪状态（engine_geminiweb/engine_aistudio 含在其中）。
 func (m *Manager) EngineReadyMap() map[string]bool {
 	out := make(map[string]bool, len(m.engines))
 	for name, eng := range m.engines {
@@ -731,7 +731,7 @@ func TakeOAuthSession(engine, sessionID string) (*OAuthPendingSession, error) {
 
 // ==================== 号池动态管理 ====================
 
-// AddAccountFromStorageState 是统一账号添加入口。引擎A/B 提交 storage_state；
+// AddAccountFromStorageState 是统一账号添加入口。Gemini 网页版 / AI Studio 提交 storage_state；
 // 订阅引擎（codex/workbuddy 等）提交 credentials 凭据对象。
 func (m *Manager) AddAccountFromStorageState(req AccountInput) (store.Account, error) {
 	acc, err := m.addAccountFromStorageState(req)
@@ -1127,7 +1127,7 @@ func (m *Manager) UpdateSubscriptionCredentials(id int64, credentials json.RawMe
 	return fmt.Errorf("引擎 %s 不支持凭据更新", acc.Engine)
 }
 
-// geminiCredentialsFromStorageState 从引擎B协议的标准 Cookie 数组中提取
+// geminiCredentialsFromStorageState 从 AI Studio 协议的标准 Cookie 数组中提取
 // Gemini 网页协议需要的两个会话 Cookie。
 func geminiCredentialsFromStorageState(raw string) (geminiweb.Credentials, error) {
 	var state struct {
@@ -1156,7 +1156,7 @@ func geminiCredentialsFromStorageState(raw string) (geminiweb.Credentials, error
 
 func (m *Manager) addGeminiCredentials(label, psid, psidts string) (store.Account, error) {
 	if m.engineA == nil {
-		return store.Account{}, errors.New("引擎A 未启用")
+		return store.Account{}, errors.New("Gemini 网页版未启用")
 	}
 	creds, _ := json.Marshal(geminiweb.Credentials{PSID: psid, PSIDTS: psidts})
 	acc, err := m.st.CreateAccount("geminiweb", label, string(creds), true)
@@ -1170,7 +1170,7 @@ func (m *Manager) addGeminiCredentials(label, psid, psidts string) (store.Accoun
 	return acc, nil
 }
 
-// AddGeminiAccount 添加引擎A 账号（Gemini 网页号）。
+// AddGeminiAccount 添加 Gemini 网页版账号（Gemini 网页号）。
 func (m *Manager) AddGeminiAccount(label, psid, psidts string) (store.Account, error) {
 	state, _ := json.Marshal(map[string]any{"cookies": []map[string]any{
 		{"name": "__Secure-1PSID", "value": psid},
@@ -1179,7 +1179,7 @@ func (m *Manager) AddGeminiAccount(label, psid, psidts string) (store.Account, e
 	return m.AddAccountFromStorageState(AccountInput{Engine: "geminiweb", Label: label, StorageState: string(state)})
 }
 
-// AddAIStudioAccount 添加引擎B 账号（AI Studio 号）。
+// AddAIStudioAccount 添加 AI Studio 账号。
 func (m *Manager) AddAIStudioAccount(email, storageJSON, locale, timezone, proxy string) (store.Account, error) {
 	return m.AddAccountFromStorageState(AccountInput{
 		Engine: "aistudio", Email: email, StorageState: storageJSON,
@@ -1190,7 +1190,7 @@ func (m *Manager) AddAIStudioAccount(email, storageJSON, locale, timezone, proxy
 func (m *Manager) addAIStudioAccount(email, storageJSON, locale, timezone, proxy string) (store.Account, error) {
 	native, ok := m.engineB.(*aistudio.NativeEngine)
 	if !ok || native == nil {
-		return store.Account{}, errors.New("引擎B 原生模式未启用")
+		return store.Account{}, errors.New("AI Studio 原生模式未启用")
 	}
 	var state json.RawMessage
 	if err := json.Unmarshal([]byte(storageJSON), &state); err != nil {
@@ -1210,10 +1210,10 @@ func (m *Manager) addAIStudioAccount(email, storageJSON, locale, timezone, proxy
 	return acc, nil
 }
 
-// UpdateGeminiCredentials 更新引擎A 账号凭据。
+// UpdateGeminiCredentials 更新 Gemini 网页版账号凭据。
 func (m *Manager) UpdateGeminiCredentials(id int64, psid, psidts string) error {
 	if m.engineA == nil {
-		return errors.New("引擎A 未启用")
+		return errors.New("Gemini 网页版未启用")
 	}
 	creds, _ := json.Marshal(geminiweb.Credentials{PSID: psid, PSIDTS: psidts})
 	if err := m.st.UpdateAccountCredentials(id, string(creds)); err != nil {
@@ -1299,7 +1299,7 @@ func (m *Manager) SetAccountEnabled(id int64, enabled bool) error {
 	return m.st.SetAccountEnabled(id, enabled)
 }
 
-// CheckAccount 触发一次账号健康检查（引擎A：重新初始化；引擎B：刷新目录模型）。
+// CheckAccount 触发一次账号健康检查（Gemini 网页版：重新初始化；AI Studio：刷新目录模型）。
 func (m *Manager) CheckAccount(ctx context.Context, id int64) error {
 	acc, err := m.st.GetAccount(id)
 	if err != nil {
@@ -1309,7 +1309,7 @@ func (m *Manager) CheckAccount(ctx context.Context, id int64) error {
 	switch acc.Engine {
 	case "a", "geminiweb":
 		if m.engineA == nil {
-			return errors.New("引擎A 未启用")
+			return errors.New("Gemini 网页版未启用")
 		}
 		var creds geminiweb.Credentials
 		if err := json.Unmarshal([]byte(acc.Credentials), &creds); err != nil {
@@ -1323,7 +1323,7 @@ func (m *Manager) CheckAccount(ctx context.Context, id int64) error {
 	case "b", "aistudio":
 		native, ok := m.engineB.(*aistudio.NativeEngine)
 		if !ok || native == nil {
-			return errors.New("引擎B 原生模式未启用")
+			return errors.New("AI Studio 原生模式未启用")
 		}
 		if _, err := native.RefreshAccountModels(ctx, acc.Label); err != nil {
 			return err
@@ -1525,7 +1525,7 @@ func (m *Manager) anyEngineDeclares(name string) bool {
 
 // matchEngine 按模型名挑选承接引擎（不含上下架判断）。
 func (m *Manager) matchEngine(name string) (engine.Engine, bool) {
-	// 1) 显式模型路由：engine_a/b_models + routing.engine_models.<engine>
+	// 1) 显式模型路由：engine_geminiweb/aistudio_models + routing.engine_models.<engine>
 	//    配置命中即为「专属」：写了就是点名要这个引擎，它挂了就报它的真实错误，
 	//    不再被 alternate 带去别的引擎（换过去只会拿到假 404 或错模型）。
 	if len(m.geminiWebModels) > 0 && matchAny(name, m.geminiWebModels) {
@@ -1542,12 +1542,12 @@ func (m *Manager) matchEngine(name string) (engine.Engine, bool) {
 		return eng, true
 	}
 
-	// 2) 订阅/custom 目录精确命中（先于多模态启发式，避免 gpt-image-* 等被误送引擎B）
+	// 2) 订阅/custom 目录精确命中（先于多模态启发式，避免 gpt-image-* 等被误送 AI Studio）
 	if eng, ok := m.matchSubscriptionCatalog(name); ok {
 		return eng, true
 	}
 
-	// 3) 引擎A/B 实时目录精确命中：裸名模型（如引擎A 的 gemini-argon、引擎B
+	// 3) Gemini 网页版 / AI Studio 实时目录精确命中：裸名模型（如 Gemini 网页版的 gemini-argon、AI Studio
 	//    目录中的正式 ID）归属到拥有它的引擎，不再落入 auto 兜底后被静默换模。
 	//    订阅引擎优先于 A/B，既有路由（models/* 镜像目录等）保持不变。
 	if eng, ok := m.matchCoreCatalog(name); ok {
@@ -1575,19 +1575,19 @@ func (m *Manager) matchEngine(name string) (engine.Engine, bool) {
 
 	// 4) 多模态模型（音乐/视频/生图/语音/向量）只能由声明它的引擎接单。
 	//    目录命中已在第 2、3 步处理；这里只处理「当前目录里还没有」的多模态请求：
-	//    交给引擎B 并标为专属，引擎B 不可用时直接报引擎B 的真实错误，
+	//    交给 AI Studio 并标为专属，AI Studio 不可用时直接报它的真实错误，
 	//    绝不再走 default/auto 兜底改投第三方 Key（lyria 打到 MiniMax 的根因）。
 	if isMultimodalModel(name) {
 		if eng, ok := m.engines["aistudio"]; ok {
 			return eng, true
 		}
-		// 引擎B 未启用：这类模型没有任何承接方，交给上层返回 model_not_found。
+		// AI Studio 未启用：这类模型没有任何承接方，交给上层返回 model_not_found。
 		return nil, false
 	}
 
 	// 5) default_engine 显式指定（支持任意注册引擎）
 	//    这里刻意保持「非专属」语义：default_engine 是「其余模型默认去哪」，
-	//    不是逐个模型的点名，所以引擎A/B 仍保留 auto 降级；订阅/custom 本身
+	//    不是逐个模型的点名，所以 Gemini 网页版 / AI Studio 仍保留 auto 降级；订阅/custom 本身
 	//    只认目录，标为专属（换过去也接不了）。
 	if m.defaultEngine != "auto" && m.defaultEngine != "" {
 		if eng, ok := m.engines[m.defaultEngine]; ok {
@@ -1595,7 +1595,7 @@ func (m *Manager) matchEngine(name string) (engine.Engine, bool) {
 		}
 	}
 
-	// 6) auto 回退：引擎B协议是主协议，其次引擎A，最后任意 Ready 引擎
+	// 6) auto 回退：AI Studio 协议是主协议，其次 Gemini 网页版，最后任意 Ready 引擎
 	if eng, ok := m.engines["aistudio"]; ok {
 		return eng, false
 	}
@@ -1652,7 +1652,7 @@ func (m *Manager) matchSubscriptionCatalog(modelName string) (engine.Engine, boo
 	return nil, false
 }
 
-// matchCoreCatalog 按模型 id 精确命中引擎A/B 的实时目录（按注册顺序，a 先于 b）。
+// matchCoreCatalog 按模型 id 精确命中 Gemini 网页版 / AI Studio 的实时目录（按注册顺序）。
 // 命中即视为模型专属：其他引擎不认识该模型，引擎不可用时直接返回该引擎的
 // 具体错误，而不是切换引擎后产生误导性错误。
 func (m *Manager) matchCoreCatalog(modelName string) (engine.Engine, bool) {
@@ -1717,7 +1717,7 @@ func engineHasModel(eng engine.Engine, modelName string) bool {
 // （WorkBuddy 没有可用账号）毫不相干。
 func (m *Manager) matchDeclaredUnavailable(modelName string) (engine.Engine, bool) {
 	for _, engName := range m.engineOrder {
-		// 引擎A/B 的目录大而杂，交给后面的 auto 兜底，不在这里抢占。
+		// Gemini 网页版 / AI Studio 的目录大而杂，交给后面的 auto 兜底，不在这里抢占。
 		if engName == "geminiweb" || engName == "aistudio" {
 			continue
 		}
@@ -1746,7 +1746,7 @@ func engineCanActuallyServe(eng engine.Engine, modelName string) bool {
 const snapshotTTL = 30 * time.Second
 
 // matchSnapshotOwner 按「获取模型」保存的目录快照判断模型归属。只认订阅/custom
-// 引擎（模型专属语义）：引擎A/B 的快照行交给实时目录与 auto 兜底，否则快照
+// 引擎（模型专属语义）：Gemini 网页版 / AI Studio 的快照行交给实时目录与 auto 兜底，否则快照
 // 过期会把 A/B 还在实时承接的同名模型钉死在过期归属上、掐断跨引擎兜底。
 // 归属引擎已不再注册（配置里关掉了）时同样不认领。
 func (m *Manager) matchSnapshotOwner(modelName string) (engine.Engine, bool) {
@@ -2134,7 +2134,7 @@ func (m *Manager) ChatStream(ctx context.Context, req model.ChatRequest, sink mo
 }
 
 // resolveChatEngine 选定引擎。目录命中的模型归属其引擎：引擎不可用时直接返回
-// 该引擎的具体错误；引擎B 收到目录外模型时不再静默换模，由引擎B 返回明确的
+// 该引擎的具体错误；AI Studio 收到目录外模型时不再静默换模，由 AI Studio 返回明确的
 // 目录错误，避免「换用不可用模型后报无可用账户」这类误导性错误。
 func (m *Manager) resolveChatEngine(req model.ChatRequest) (engine.Engine, model.ChatRequest, error) {
 	return m.resolveChatEngineCtx(context.Background(), req)
@@ -2211,7 +2211,7 @@ func (m *Manager) requireToolSupport(eng engine.Engine, req model.ChatRequest) e
 }
 
 // chatMediaEngine 返回能在 /v1/chat/completions 里直接产出媒体的引擎
-// （目前只有引擎B 原生模式）。没有则返回 ok=false。
+// （目前只有 AI Studio 原生模式）。没有则返回 ok=false。
 func (m *Manager) chatMediaEngine() (engine.Engine, bool) {
 	for _, engName := range m.engineOrder {
 		eng, ok := m.engines[engName]
@@ -2265,7 +2265,7 @@ func (m *Manager) ownershipHint(modelName string) string {
 	return msg
 }
 
-// aistudioVideoEngine 返回引擎B的原生视频能力。
+// aistudioVideoEngine 返回 AI Studio 的原生视频能力。
 func (m *Manager) aistudioVideoEngine() (engine.VideoEngine, error) {
 	native, ok := m.engineB.(*aistudio.NativeEngine)
 	if !ok || native == nil {
@@ -2473,7 +2473,7 @@ func (m *Manager) DownloadVideoFile(ctx context.Context, fileID string) (engine.
 
 // alternate 返回另一个引擎（按注册顺序优先就绪的）。
 // 声明式号池（第三方 Key）只认自己的模型目录：目标模型不在其目录里就不换过去，
-// 否则换过去只会拿到 model_not_found，把真正的故障源（如引擎B 挂了）盖掉。
+// 否则换过去只会拿到 model_not_found，把真正的故障源（如 AI Studio 挂了）盖掉。
 // alternate 在选中的引擎不可用（号池挂了）时，按「切换不算失败」的语义挑一个
 // 备胎引擎：优先选同样声明了该模型（同名模型）的 Ready 引擎，让请求落到承载
 // 同款模型的另一个号池；没有任何同模型引擎时，才退而求其次选任意 Ready 引擎。
@@ -2660,7 +2660,7 @@ func (m *Manager) EngineMetaList() []EngineMeta {
 	return metas
 }
 
-// PassthroughEngine 返回支持透传的引擎（当前只有引擎B upstream 模式）。
+// PassthroughEngine 返回支持透传的引擎（当前只有 AI Studio upstream 模式）。
 func (m *Manager) PassthroughEngine() engine.Engine {
 	if m.engineB != nil && m.engineB.Passthrough() {
 		return m.engineB
@@ -2679,7 +2679,7 @@ func (m *Manager) ServePassthrough(ctx context.Context, method, path string, bod
 
 // ServeModelPassthrough 按模型路由多模态透传：请求体的模型命中订阅/custom 引擎目录时，
 // 转发到对应上游（当前仅 custom 第三方 Key 的 OpenAI 兼容端点支持）。
-// handled=false 表示没有引擎认领该模型，调用方应回退引擎B（upstream 模式）。
+// handled=false 表示没有引擎认领该模型，调用方应回退 AI Studio（upstream 模式）。
 func (m *Manager) ServeModelPassthrough(ctx context.Context, modelID, method, path string, body io.Reader, contentType string, w engine.PassthroughWriter) (bool, error) {
 	name := strings.TrimSpace(modelID)
 	if name == "" {
@@ -2695,7 +2695,7 @@ func (m *Manager) ServeModelPassthrough(ctx context.Context, modelID, method, pa
 	}
 	custom, isCustom := eng.(*custom.Engine)
 	if !isCustom {
-		// 订阅引擎不是通用 OpenAI 兼容上游，维持引擎B回退。
+		// 订阅引擎不是通用 OpenAI 兼容上游，维持 AI Studio 回退。
 		return false, nil
 	}
 	return true, custom.ServeModelPassthrough(ctx, name, method, path, body, contentType, w)

@@ -6,7 +6,7 @@
 
 ## 请求字段与实际传递范围
 
-| 字段 | 类型 / 默认 | 引擎 B native | OpenAI 兼容 upstream |
+| 字段 | 类型 / 默认 | AI Studio native | OpenAI 兼容 upstream |
 | --- | --- | --- | --- |
 | `model` | string；默认 `gemini-flash` | 模型 ID，按实时目录选择 RPC | 发送到上游 |
 | `messages` | array；必填，至少一条 | 转为系统提示及文本历史，见后文 | 发送到上游，但消息只保留 role / content |
@@ -19,7 +19,7 @@
 | `aspect_ratio` | `16:9` / `9:16` / `1:1` / `4:3` / `3:4`，或 landscape / portrait / square | Flow 图片画幅。未传时沿用基础模型或旧别名的默认画幅 | 未作为同名字段保证转发 |
 | `resolution` | `360p` / `720p` / `1080p` / `4k`；`4k` 的 k 小写 | Omni 等视频聊天模型的输出分辨率，例如 `gemini-omni-1.1-flash`。不要把 Veo / Flow 长任务的 `size` 用在这里 | 未作为同名字段保证转发 |
 
-引擎 A 的原生网页模式把消息拼成文本提示词，不映射 temperature、top_p、max_tokens 或 user。引擎 A 的远程 upstream 模式使用上表的兼容上游传递规则。
+Gemini Web 的原生网页模式把消息拼成文本提示词，不映射 temperature、top_p、max_tokens 或 user。Gemini Web 的远程 upstream 模式使用上表的兼容上游传递规则。
 
 除上表已列出的 `image_size`、`aspect_ratio` 和 `resolution` 外，未知顶层字段会被忽略。即使开启 `upstream` 和 `passthrough: true`，聊天入口仍重新组装以上固定字段，不能原样发送 tools、tool_choice、response_format、seed、stop、thinking_level、generation_config、previous_interaction_id、background 等扩展参数。专用媒体 / 文件路径的原样透传规则见[多模态透传](/api/passthrough)。聊天 JSON 读取上限为 8 MiB，不适合直接套用官方的大文件内联示例。
 
@@ -43,7 +43,7 @@ curl http://localhost:8800/v1/chat/completions \
 
 响应包含 `id`、`object`、`created`、`model`、`choices` 和 `usage`，可以交给 OpenAI SDK 解析。正文只有字符串 content，媒体包装成 Markdown 链接。
 
-非流式响应的 `usage` 优先使用上游真实用量：引擎B（AI Studio）取协议返回的 usage metadata，其中 `prompt_tokens` = 输入 + 工具 Token，`completion_tokens` = 输出 + 思考 Token，`total_tokens` 取上游总数（可能大于前两者之和）；upstream 引擎取上游响应的 `usage`。拿不到时（引擎A 等）按输入 / 输出文本长度估算。响应头 `X-Web2api-Usage-Source` 为 `upstream` 或 `estimated`，`X-Web2api-Multiplier` 为生效倍率（模型倍率 × Key 倍率），`X-Web2api-Cost-Micros` 为本次请求的费用（微元，1 元 = 1000000），`X-Web2api-Balance-Micros` 为扣费后的用户余额。估算值不包含官方完整的缓存和分模态计费统计。
+非流式响应的 `usage` 优先使用上游真实用量：AI Studio 取协议返回的 usage metadata，其中 `prompt_tokens` = 输入 + 工具 Token，`completion_tokens` = 输出 + 思考 Token，`total_tokens` 取上游总数（可能大于前两者之和）；upstream 引擎取上游响应的 `usage`。拿不到时（Gemini Web 等）按输入 / 输出文本长度估算。响应头 `X-Web2api-Usage-Source` 为 `upstream` 或 `estimated`，`X-Web2api-Multiplier` 为生效倍率（模型倍率 × Key 倍率），`X-Web2api-Cost-Micros` 为本次请求的费用（微元，1 元 = 1000000），`X-Web2api-Balance-Micros` 为扣费后的用户余额。估算值不包含官方完整的缓存和分模态计费统计。
 
 Key 设置了金额额度且已用尽时，请求在入口返回 `429`，`error.type` 为 `insufficient_quota`、`error.code` 为 `cost_limit_exceeded`；流式请求同样在建立流之前被拒绝。模型不在 Key 白名单内返回 `403 model_not_allowed`，详见[错误与限流](/api/errors)。`finish_reason` 当前固定为 stop，不能据此区分官方 incomplete、requires_action 等状态。
 
