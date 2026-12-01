@@ -94,6 +94,11 @@ type Engine struct {
 	next     atomic.Uint64
 	order    engine.AccountOrder
 
+	// videoMu 保护 videoOperations：视频任务/文件 ID → 当初提交任务的账号。
+	// 轮询与下载必须回到那家账号，不能挨个账号试。
+	videoMu         sync.RWMutex
+	videoOperations map[string]videoOperation
+
 	errMu   sync.Mutex
 	lastErr error
 }
@@ -104,10 +109,11 @@ func (e *Engine) SetAccountOrder(ids []string) { e.order.Set(ids) }
 // NewCustom 构建第三方 Key 引擎。
 func New(cfg config.CustomConfig, st *store.Store) *Engine {
 	return &Engine{
-		name:  "custom",
-		proxy: strings.TrimSpace(cfg.Proxy),
-		st:    st,
-		ids:   map[string]int{},
+		name:            "custom",
+		proxy:           strings.TrimSpace(cfg.Proxy),
+		st:              st,
+		ids:             map[string]int{},
+		videoOperations: map[string]videoOperation{},
 	}
 }
 

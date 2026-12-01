@@ -3,6 +3,7 @@ package flow
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"web2api/internal/engine"
+	"web2api/internal/store"
 )
 
 var errFlowVideo = errors.New("flow video")
@@ -19,6 +21,16 @@ type videoOperation struct {
 	AccountID string
 	ProjectID string
 	ModelID   string
+}
+
+// videoBindingMeta 是 videoOperation 的落库形式。
+//
+// 绑定只存在内存里时，网关一重启就认不出在跑的任务（轮询报「未知的视频任务」，
+// 下载也找不到账号）。写进 video_operations.meta 后，重启能按 operation ID
+// 或成品文件 ID 找回绑定。
+type videoBindingMeta struct {
+	ProjectID string `json:"project_id,omitempty"`
+	ModelID   string `json:"model_id,omitempty"`
 }
 
 // SubmitVideo 实现 engine.VideoEngine。
@@ -56,13 +68,17 @@ func (e *Engine) SubmitVideo(ctx context.Context, request engine.VideoRequest) (
 		return engine.VideoOperation{}, errors.New("flow: 视频提交响应没有 operation ID")
 	}
 
-	e.videoMu.Lock()
-	e.videoOperations[operationID] = videoOperation{
+	binding := videoOperation{
 		AccountID: account.id,
 		ProjectID: boot.ProjectID,
 		ModelID:   item.ID,
 	}
+	e.videoMu.Lock()
+	e.videoOperations[operationID] = binding
 	e.videoMu.Unlock()
+	// 绑定同时落库：网关记归属，Flow 记自己那部分（project / model）。
+	// 落库失败不影响提交——任务已经在上游跑起来了，只是重启后认不回来。
+	e.persistVideoBinding(operationID, binding)
 	defer func() {
 		if err != nil {
 			e.forgetVideoOperation(operationID)
@@ -76,6 +92,78 @@ func (e *Engine) SubmitVideo(ctx context.Context, request engine.VideoRequest) (
 		Seconds:   strconv.Itoa(seconds),
 		CreatedAt: time.Now().UTC(),
 	}, nil
+}
+
+// persistVideoBinding 把 Flow 侧的绑定细节写进 video_operations。
+// 网关也会写同一张表（记 engine 与 model），两边的写入互不覆盖。
+func (e *Engine) persistVideoBinding(operationID string, binding videoOperation) {
+	if e.st == nil {
+		return
+	}
+	meta, err := json.Marshal(videoBindingMeta{ProjectID: binding.ProjectID, ModelID: binding.ModelID})
+	if err != nil {
+		return
+	}
+	_ = e.st.SaveVideoOperation(store.VideoOperationRecord{
+		OperationID: operationID,
+		AccountID:   binding.AccountID,
+		Model:       binding.ModelID,
+		Meta:        string(meta),
+	})
+}
+
+// persistVideoFileBinding 把成品文件 ID 也登记成同一条任务。
+// 多数引擎的文件 ID 与任务 ID 不同，下载阶段手里只有文件 ID。
+func (e *Engine) persistVideoFileBinding(fileID string, binding videoOperation) {
+	if e.st == nil || strings.TrimSpace(fileID) == "" {
+		return
+	}
+	meta, err := json.Marshal(videoBindingMeta{ProjectID: binding.ProjectID, ModelID: binding.ModelID})
+	if err != nil {
+		return
+	}
+	_ = e.st.SaveVideoOperation(store.VideoOperationRecord{
+		OperationID: fileID,
+		Engine:      e.name,
+		AccountID:   binding.AccountID,
+		Model:       binding.ModelID,
+		FileID:      fileID,
+		Meta:        string(meta),
+	})
+}
+
+// RestoreVideoBindings 在引擎装好账号后，把上次留下的视频绑定读回内存。
+// 重启后第一个轮询请求就能找到当初提交任务的账号。
+func (e *Engine) RestoreVideoBindings() {
+	if e.st == nil {
+		return
+	}
+	records, err := e.st.VideoOperations()
+	if err != nil {
+		return
+	}
+	e.videoMu.Lock()
+	defer e.videoMu.Unlock()
+	for _, rec := range records {
+		if rec.Engine != e.name || rec.AccountID == "" {
+			continue
+		}
+		var meta videoBindingMeta
+		if strings.TrimSpace(rec.Meta) != "" {
+			if err := json.Unmarshal([]byte(rec.Meta), &meta); err != nil {
+				continue
+			}
+		}
+		binding := videoOperation{
+			AccountID: rec.AccountID,
+			ProjectID: meta.ProjectID,
+			ModelID:   firstNonEmpty(meta.ModelID, rec.Model),
+		}
+		e.videoOperations[rec.OperationID] = binding
+		if rec.FileID != "" {
+			e.videoOperations[rec.FileID] = binding
+		}
+	}
 }
 
 // PollVideo 实现 engine.VideoEngine。
@@ -111,6 +199,8 @@ func (e *Engine) PollVideo(ctx context.Context, operationID string) (engine.Vide
 		e.videoMu.Lock()
 		e.videoOperations[status.MediaID] = binding
 		e.videoMu.Unlock()
+		// 文件 ID 与任务 ID 不同，落库时单独记一列，下载阶段按它查归属。
+		e.persistVideoFileBinding(status.MediaID, binding)
 	}
 	result := engine.VideoOperation{
 		ID:        operationID,

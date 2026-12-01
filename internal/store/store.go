@@ -252,6 +252,19 @@ func (s *Store) migrate() error {
 				fetched_at INTEGER NOT NULL,
 				PRIMARY KEY (engine, model)
 			)`,
+		// 视频长任务归属：提交时记下任务属于哪家供应商、哪个账号，
+		// 轮询与下载按这张表精确回原来的引擎，不靠挨个引擎去试。
+		`CREATE TABLE IF NOT EXISTS video_operations (
+			operation_id TEXT PRIMARY KEY,
+			engine TEXT NOT NULL DEFAULT '',
+			account_id TEXT NOT NULL DEFAULT '',
+			model TEXT NOT NULL DEFAULT '',
+			file_id TEXT NOT NULL DEFAULT '',
+			meta TEXT NOT NULL DEFAULT '',
+			created_at INTEGER NOT NULL,
+			updated_at INTEGER NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_video_operations_file ON video_operations(file_id)`,
 	}
 	statements = append(statements, platformSchema...)
 	for _, stmt := range statements {

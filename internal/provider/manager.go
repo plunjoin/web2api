@@ -442,6 +442,16 @@ func (m *Manager) bootstrapAccounts(ctx context.Context) error {
 			}
 		}
 	}
+	// 账号装好后把上次留下的视频任务绑定读回来：绑定只存内存时，
+	// 网关一重启就认不出在跑的任务，轮询会报「未知的视频任务」。
+	if eng := m.flowEngine(); eng != nil {
+		eng.RestoreVideoBindings()
+	}
+	// 第三方 Key 的视频任务同样要能在重启后轮询/下载：绑定记着当初提交任务的
+	// 账号（同一个模型可能被多家供应商声明，下载必须回原账号拿 Key）。
+	if eng := m.customEngine(); eng != nil {
+		eng.RestoreVideoBindings()
+	}
 	return nil
 }
 
@@ -2412,7 +2422,7 @@ func (m *Manager) ownershipHint(modelName string) string {
 func (m *Manager) aistudioVideoEngine() (engine.VideoEngine, error) {
 	native, ok := m.engineB.(*aistudio.NativeEngine)
 	if !ok || native == nil {
-		return nil, errors.New("当前未启用引擎B原生 Veo 协议")
+		return nil, errors.New("当前未启用 AI Studio 原生视频协议")
 	}
 	if !native.Ready() {
 		return nil, engine.UnavailableError(native)
@@ -2469,15 +2479,26 @@ func (m *Manager) videoEngineForModel(modelName string) (engine.VideoEngine, err
 	if err != nil || len(list) == 0 {
 		return nil, err
 	}
-	return list[0], nil
+	return list[0].video, nil
 }
 
-// videoEnginePlan 返回本次视频请求按顺序尝试的引擎。
+// videoProvider 是一个可接视频任务的供应商：引擎名 + 它的视频能力。
+// 引擎名随任务一起落到归属表，轮询与下载据此精确回到原引擎。
+type videoProvider struct {
+	name  string
+	video engine.VideoEngine
+}
+
+// videoEnginePlan 返回本次视频请求按顺序尝试的供应商。
 // 和对话用同一套选路：目录里有这个完整 ID、并且真能提交视频的供应商，
-// 按已保存的顺序和路由组排。aistudio 只有在就绪、且没有任何目录认领时
-// 才做名字关键词兜底。目录命中但那个供应商不能提交视频（第三方 Key）时，
-// 明确说它不走 /v1/videos，而不是报 AI Studio 的账号错误。
-func (m *Manager) videoEnginePlan(modelName string) ([]engine.VideoEngine, error) {
+// 按已保存的顺序和路由组排。没有任何目录认领时，才退到能在 chat 里回传媒体的
+// 引擎。目录命中但那个供应商不能提交视频（第三方 Key）时，明确说它不走
+// /v1/videos，而不是报别家的账号错误。
+//
+// 声明过的用途优先：管理员声明某个模型是视频模型时，它就该走 /v1/videos，
+// 而不是因为名字里没有 veo/video/omni 被当成对话模型。这种模型第三方供应商
+// 往往不给 /v1/models 目录（或目录里没这个 ID），只靠目录认领会一路落空。
+func (m *Manager) videoEnginePlan(modelName string) ([]videoProvider, error) {
 	name := model.CanonicalModelID(modelName)
 	if m.modelDisabled(name) {
 		return nil, engine.NewModelDisabled(modelName)
@@ -2485,14 +2506,14 @@ func (m *Manager) videoEnginePlan(modelName string) ([]engine.VideoEngine, error
 	if eng, ok := m.explicitChatEngine(name); ok {
 		return m.explicitVideoEngine(eng, modelName)
 	}
-	var list []engine.VideoEngine
+	var list []videoProvider
 	seen := map[engine.Engine]bool{}
 	add := func(video engine.VideoEngine, eng engine.Engine) {
 		if video == nil || eng == nil || seen[eng] {
 			return
 		}
 		seen[eng] = true
-		list = append(list, video)
+		list = append(list, videoProvider{name: eng.Name(), video: video})
 	}
 	claimed := false
 	for _, eng := range m.orderedServeEngines(name) {
@@ -2500,26 +2521,82 @@ func (m *Manager) videoEnginePlan(modelName string) ([]engine.VideoEngine, error
 		add(m.asVideoEngine(eng), eng)
 	}
 	if !claimed {
+		// 没人按目录认领：显式声明成视频的模型仍要能走 /v1/videos。
+		// 第三方供应商常常不提供目录（或目录里没这个 ID），只按目录认领的话
+		// 声明过的视频模型永远路由不到这里。
+		if kind, ok := m.declaredKindOf(name); ok && kind == model.KindVideo {
+			if list := m.declaredVideoProviders(name); len(list) > 0 {
+				return list, nil
+			}
+			return nil, m.declaredVideoUnavailable(name)
+		}
 		if media, ok := m.chatMediaEngine(); ok && media.Ready() {
 			if video := m.asVideoEngine(media); video != nil {
-				return []engine.VideoEngine{video}, nil
+				return []videoProvider{{name: media.Name(), video: video}}, nil
 			}
 		}
 		return nil, engine.NewModelNotFound(modelName, m.ownershipHint(modelName))
 	}
 	if len(list) == 0 {
+		// 目录认领方接不了视频任务，但模型被显式声明成视频模型时，
+		// 换一家能提交视频的供应商，别只报「这个供应商不走 /v1/videos」。
+		if kind, ok := m.declaredKindOf(name); ok && kind == model.KindVideo {
+			if extra := m.declaredVideoProviders(name); len(extra) > 0 {
+				return append(list, extra...), nil
+			}
+		}
 		return nil, m.videoEndpointMismatch(name)
 	}
 	return list, nil
 }
 
+// declaredVideoProviders 列出「显式声明成视频模型」时仍可承接的供应商：
+// 引擎实现了视频能力、并且当前就绪。目录里有没有这个 ID 不作数——
+// 第三方供应商不一定提供目录。
+//
+// 目录里声明了该模型的供应商排在前面：它认得这个模型，提交成功的概率最高。
+// 排后面的只是兜底（上游若不认这个模型会自己报 model_not_found，不会被
+// 误当成别的模型）。
+func (m *Manager) declaredVideoProviders(modelName string) []videoProvider {
+	var owned, rest []videoProvider
+	seen := map[engine.Engine]bool{}
+	for _, engName := range m.engineOrder {
+		eng, ok := m.engines[engName]
+		if !ok || eng == nil || !eng.Ready() || seen[eng] {
+			continue
+		}
+		video := m.asVideoEngine(eng)
+		if video == nil {
+			continue
+		}
+		seen[eng] = true
+		provider := videoProvider{name: eng.Name(), video: video}
+		if engineHasModel(eng, modelName) {
+			owned = append(owned, provider)
+			continue
+		}
+		rest = append(rest, provider)
+	}
+	return append(owned, rest...)
+}
+
+// declaredVideoUnavailable 说明「模型声明成视频，但没有任何供应商能接」。
+func (m *Manager) declaredVideoUnavailable(modelName string) error {
+	return &engine.UnsupportedEndpointError{
+		Model: modelName,
+		Kind:  model.KindVideo,
+		Detail: fmt.Sprintf("模型 %q 已声明为视频模型，但当前号池里没有能提交视频任务的供应商（%s）。请先在管理台为该模型添加支持视频的上游账号，或检查引擎状态",
+			modelName, engine.EndpointForKind(model.KindVideo)),
+	}
+}
+
 // explicitVideoEngine 配置点名的引擎不跨供应商兜底。
-func (m *Manager) explicitVideoEngine(eng engine.Engine, modelName string) ([]engine.VideoEngine, error) {
+func (m *Manager) explicitVideoEngine(eng engine.Engine, modelName string) ([]videoProvider, error) {
 	if !eng.Ready() {
 		return nil, engine.UnavailableError(eng)
 	}
 	if video := m.asVideoEngine(eng); video != nil {
-		return []engine.VideoEngine{video}, nil
+		return []videoProvider{{name: eng.Name(), video: video}}, nil
 	}
 	return nil, fmt.Errorf("引擎 %s 不支持视频生成", eng.Name())
 }
@@ -2537,7 +2614,7 @@ func (m *Manager) videoEndpointMismatch(name string) error {
 	return &engine.UnsupportedEndpointError{Model: name, Kind: model.KindVideo, Detail: detail}
 }
 
-// asVideoEngine 把引擎适配成视频提交接口。aistudio 的视频能力挂在原生引擎上，
+// asVideoEngine 把引擎适配成视频提交接口。AI Studio 的视频能力挂在原生引擎上，
 // 不在 Engine 接口本身。
 func (m *Manager) asVideoEngine(eng engine.Engine) engine.VideoEngine {
 	if eng == nil {
@@ -2564,9 +2641,10 @@ func (m *Manager) GenerateVideo(ctx context.Context, request engine.VideoRequest
 		return engine.VideoOperation{}, err
 	}
 	var lastErr error
-	for i, video := range list {
-		op, err := video.SubmitVideo(ctx, request)
+	for i, provider := range list {
+		op, err := provider.video.SubmitVideo(ctx, request)
 		if err == nil {
+			m.recordVideoOperation(provider.name, op, request.Model)
 			return op, nil
 		}
 		lastErr = err
@@ -2577,41 +2655,141 @@ func (m *Manager) GenerateVideo(ctx context.Context, request engine.VideoRequest
 	return engine.VideoOperation{}, lastErr
 }
 
+// recordVideoOperation 记下这条任务属于哪家引擎。轮询与下载按这张表回原来的
+// 引擎，不再挨个引擎去试——试出来的报错属于别的引擎，会把真实原因盖掉。
+func (m *Manager) recordVideoOperation(engineName string, op engine.VideoOperation, modelName string) {
+	if m.st == nil || engineName == "" {
+		return
+	}
+	rec := store.VideoOperationRecord{
+		OperationID: op.ID,
+		Engine:      engineName,
+		Model:       firstNonEmpty(op.Model, modelName),
+	}
+	if op.File != nil {
+		rec.FileID = op.File.ID
+	}
+	// 记归属失败不该让提交请求失败：任务已经在上游跑起来了，
+	// 只是之后没法按表精确定位，退回旧的兜底路径即可。
+	_ = m.st.SaveVideoOperation(rec)
+}
+
+// videoEngineFor 按引擎名取视频能力。取不到时返回错误，说明是「这家引擎
+// 不接视频任务」，而不是别的引擎的报错。
+func (m *Manager) videoEngineFor(name string) (engine.VideoEngine, error) {
+	eng, ok := m.engines[name]
+	if !ok || eng == nil {
+		return nil, fmt.Errorf("视频任务归属的引擎 %q 当前未启用", name)
+	}
+	if video := m.asVideoEngine(eng); video != nil {
+		return video, nil
+	}
+	return nil, fmt.Errorf("引擎 %q 不支持视频生成", name)
+}
+
+// videoOperationRecord 查视频任务的归属记录。
+func (m *Manager) videoOperationRecord(id string) (store.VideoOperationRecord, bool) {
+	if m.st == nil {
+		return store.VideoOperationRecord{}, false
+	}
+	rec, found, err := m.st.VideoOperation(id)
+	if err != nil || !found {
+		return store.VideoOperationRecord{}, false
+	}
+	return rec, true
+}
+
 // GetGenerateVideoOperation 根据 operation ID 查询长任务状态。
+//
+// 归属表里有记录就精确回原引擎；没有记录（表是后加的，旧任务没有归属）
+// 才退回逐个引擎试探。
 func (m *Manager) GetGenerateVideoOperation(ctx context.Context, operationID string) (engine.VideoOperation, error) {
-	native, err := m.aistudioVideoEngine()
-	if err != nil {
-		if video := m.flowEngine(); video != nil {
-			return video.PollVideo(ctx, operationID)
+	if rec, ok := m.videoOperationRecord(operationID); ok && rec.Engine != "" {
+		video, err := m.videoEngineFor(rec.Engine)
+		if err != nil {
+			return engine.VideoOperation{}, err
 		}
-		return engine.VideoOperation{}, err
-	}
-	_ = native
-	// AI Studio 的 operation 由自己的账号 lease 定位，优先尝试；Flow 的 ID
-	// 不会出现在它的绑定表里，失败时再交给 Flow。
-	operation, nativeErr := native.PollVideo(ctx, operationID)
-	if nativeErr == nil {
-		return operation, nil
-	}
-	if video := m.flowEngine(); video != nil {
-		if flowOperation, flowErr := video.PollVideo(ctx, operationID); flowErr == nil {
-			return flowOperation, nil
+		operation, err := video.PollVideo(ctx, operationID)
+		// 任务完成后把成品文件 ID 记进归属表：下载阶段手里只有文件 ID，
+		// 没有这一列就只能挨个引擎去试。
+		if err == nil && operation.File != nil {
+			m.recordVideoFile(operationID, rec.Engine, operation.File.ID)
 		}
+		return operation, err
 	}
-	return engine.VideoOperation{}, nativeErr
+	return m.pollVideoFallback(ctx, operationID)
+}
+
+// recordVideoFile 补记任务的成品文件 ID。
+func (m *Manager) recordVideoFile(operationID, engineName, fileID string) {
+	if m.st == nil || strings.TrimSpace(fileID) == "" {
+		return
+	}
+	_ = m.st.SaveVideoOperation(store.VideoOperationRecord{
+		OperationID: operationID,
+		Engine:      engineName,
+		FileID:      fileID,
+	})
+}
+
+// pollVideoFallback 在没有归属记录时逐个尝试能接视频的引擎。
+// 只用于表建立前的旧任务；新任务都有归属记录，不会走到这里。
+func (m *Manager) pollVideoFallback(ctx context.Context, operationID string) (engine.VideoOperation, error) {
+	var lastErr error
+	for _, provider := range m.allVideoProviders() {
+		operation, err := provider.video.PollVideo(ctx, operationID)
+		if err == nil {
+			return operation, nil
+		}
+		lastErr = err
+	}
+	if lastErr != nil {
+		return engine.VideoOperation{}, lastErr
+	}
+	return engine.VideoOperation{}, errors.New("当前没有可用的视频引擎")
 }
 
 // DownloadVideoFile 下载已完成视频任务的输出文件。
+// 与轮询同一套规则：先按归属表精确回原引擎，没有记录才逐个试。
 func (m *Manager) DownloadVideoFile(ctx context.Context, fileID string) (engine.MediaStream, error) {
-	if native, err := m.aistudioVideoEngine(); err == nil {
-		if media, nativeErr := native.FetchVideoFile(ctx, fileID); nativeErr == nil {
-			return media, nil
+	if rec, ok := m.videoOperationRecord(fileID); ok && rec.Engine != "" {
+		video, err := m.videoEngineFor(rec.Engine)
+		if err != nil {
+			return engine.MediaStream{}, err
 		}
-	}
-	if video := m.flowEngine(); video != nil {
 		return video.FetchVideoFile(ctx, fileID)
 	}
-	return engine.MediaStream{}, errors.New("当前未启用原生视频引擎")
+	var lastErr error
+	for _, provider := range m.allVideoProviders() {
+		media, err := provider.video.FetchVideoFile(ctx, fileID)
+		if err == nil {
+			return media, nil
+		}
+		lastErr = err
+	}
+	if lastErr != nil {
+		return engine.MediaStream{}, lastErr
+	}
+	return engine.MediaStream{}, errors.New("当前没有可用的视频引擎")
+}
+
+// allVideoProviders 列出当前能接视频任务的供应商（注册顺序）。
+func (m *Manager) allVideoProviders() []videoProvider {
+	var out []videoProvider
+	seen := map[engine.Engine]bool{}
+	for _, name := range m.engineOrder {
+		eng, ok := m.engines[name]
+		if !ok || eng == nil {
+			continue
+		}
+		video := m.asVideoEngine(eng)
+		if video == nil || seen[eng] {
+			continue
+		}
+		seen[eng] = true
+		out = append(out, videoProvider{name: name, video: video})
+	}
+	return out
 }
 
 // alternate 返回另一个引擎（按注册顺序优先就绪的）。
