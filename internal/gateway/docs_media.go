@@ -127,7 +127,7 @@ func addVideoAPIDocs(paths, schemas map[string]any) {
 	poll := paths["/v1/videos/{id}"].(map[string]any)["get"].(map[string]any)
 	poll["description"] = "用创建响应中的 id 查询（示例 video_abc123 是占位符）。in_progress：等待数秒后继续查询；progress 始终存在，为 0 到 100，创建时为 0。completed：读取 output.url 或下载 /v1/videos/{id}/content；failed：生成结束但没有输出文件，停止轮询；error 始终存在，上游没有给出原因时 message 为「视频生成失败，上游未说明原因」。\n\n```bash\ncurl http://localhost:8800/v1/videos/video_abc123 -H 'Authorization: Bearer sk-xxxxxxxx'\n```"
 	completed := map[string]any{"id": "video_abc123", "object": "video", "status": "completed", "model": "veo-3.1", "created_at": 1760000000, "seconds": "8", "progress": 100, "output": map[string]any{"file_id": "file_example", "mime_type": "video/mp4", "url": "/v1/videos/video_abc123/content"}}
-	failed := map[string]any{"id": "video_abc123", "object": "video", "status": "failed", "model": "veo-3.1", "error": map[string]any{"code": "content_policy", "message": "提示词违反内容策略"}}
+	failed := map[string]any{"id": "video_abc123", "object": "video", "status": "failed", "model": "veo-3.1", "progress": 0, "error": map[string]any{"code": "content_policy", "message": "提示词违反内容策略"}}
 	poll["responses"].(map[string]any)["200"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["examples"] = map[string]any{"inProgress": mediaExample("生成中", created), "completed": mediaExample("可下载", completed), "failed": mediaExample("生成失败", failed)}
 	download := paths["/v1/videos/{id}/content"].(map[string]any)["get"].(map[string]any)
 	download["description"] = "仅 status=completed 且存在输出文件时返回视频二进制。将响应保存到文件；未完成或没有输出文件时返回 409 JSON。\n\n```bash\ncurl http://localhost:8800/v1/videos/video_abc123/content -H 'Authorization: Bearer sk-xxxxxxxx' -o output.mp4\n```"

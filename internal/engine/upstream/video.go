@@ -350,7 +350,7 @@ func isMiniMaxNativeVideo(baseURL, model string) bool {
 	if err != nil {
 		return false
 	}
-	host := strings.ToLower(parsed.Hostname())
+	host := strings.TrimSuffix(strings.ToLower(parsed.Hostname()), ".")
 	if host != "minimax.io" && !strings.HasSuffix(host, ".minimax.io") &&
 		host != "minimaxi.com" && !strings.HasSuffix(host, ".minimaxi.com") {
 		return false
@@ -402,8 +402,9 @@ func minimaxResolutionValue(value string) string {
 	}
 	normalized := strings.NewReplacer("×", "x", "Ｘ", "x").Replace(value)
 	if idx := strings.LastIndexAny(normalized, "xX"); idx >= 0 {
-		height, err := strconv.Atoi(strings.TrimSpace(normalized[idx+1:]))
-		if err == nil && height > 0 {
+		width, widthErr := strconv.Atoi(strings.TrimSpace(normalized[:idx]))
+		height, heightErr := strconv.Atoi(strings.TrimSpace(normalized[idx+1:]))
+		if widthErr == nil && heightErr == nil && width > 0 && height > 0 {
 			switch {
 			case height > 1600:
 				return "4K"

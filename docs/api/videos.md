@@ -153,6 +153,7 @@ curl http://localhost:8800/v1/videos/video_abc123/content \
   "status": "failed",
   "model": "veo-3.1",
   "created_at": 1760000000,
+  "progress": 0,
   "error": {
     "code": "content_policy",
     "message": "提示词违反内容策略"

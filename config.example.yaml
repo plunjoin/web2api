@@ -106,8 +106,10 @@ gemini_api:
 # custom：管理台填 base_url + api_key（OpenAI 兼容）。
 # 默认启用；也可在下方用种子账号，或完全在管理台动态加号。
 #
-# 模型路由：显式配置 > 订阅/custom 目录精确命中 > 多模态关键词走 AI Studio >
-# auto 回退 AI Studio。落到 AI Studio 且模型不在目录时，改用目录第一个可用模型。
+# 模型路由：显式配置 > 订阅/custom 目录精确命中 > 引擎实时目录精确命中 >
+# 按目录或 model_kinds 声明接单（第三方 Key、MiniMax H3、Flow Music） >
+# 无人认领的多模态回退 AI Studio > auto 回退。落到 AI Studio 的模型不在目录时
+# 返回该模型的真实错误，不再静默换用目录第一个可用模型。
 # 也可用上面的 routing.engine_models 或 routing.default_engine 显式指定。
 # ------------------------------------------------------------
 engines:

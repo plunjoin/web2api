@@ -43,7 +43,10 @@ func TestMiniMaxVideoNativeProtocol(t *testing.T) {
 	transport.DialContext = (&net.Dialer{}).DialContext
 	up.http = &http.Client{Transport: &minimaxTestTransport{base: srv.URL, baseTransport: transport}}
 	op, err := up.SubmitVideo(context.Background(), VideoRequest{
-		Model: "MiniMax-H3", Prompt: "hello", DurationSeconds: 5,
+		Model:           "MiniMax-H3",
+		Prompt:          "hello",
+		DurationSeconds: 5,
+		ImageURLs:       []string{"https://example.com/first.png", "https://example.com/reference.png"},
 	})
 	if err != nil {
 		t.Fatalf("SubmitVideo: %v", err)
@@ -53,6 +56,9 @@ func TestMiniMaxVideoNativeProtocol(t *testing.T) {
 	}
 	if submitBody["model"] != "MiniMax-H3" || submitBody["ratio"] != "16:9" || submitBody["resolution"] != "768P" {
 		t.Fatalf("submit body = %#v", submitBody)
+	}
+	if submitBody["first_frame_image"] != "https://example.com/first.png" {
+		t.Fatalf("first_frame_image = %#v, want first reference image", submitBody["first_frame_image"])
 	}
 	content, ok := submitBody["content"].([]any)
 	if !ok || len(content) != 1 {
@@ -100,6 +106,8 @@ func TestMiniMaxVideoDetection(t *testing.T) {
 		{"https://api.minimax.io.evil.example", "MiniMax-H3", false},
 		{"https://minimax.io@evil.example", "MiniMax-H3", false},
 		{"https://api.minimax.io:443/v1", "MiniMax-H3", true},
+		{"https://api.minimax.io./v1", "MiniMax-H3", true},
+		{"https://evil.example/minimax.io/v1", "MiniMax-H3", false},
 	}
 	for _, tc := range cases {
 		if got := isMiniMaxNativeVideo(tc.base, tc.model); got != tc.want {
@@ -113,9 +121,9 @@ func TestMiniMaxVideoBaseRespErrors(t *testing.T) {
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodPost && r.URL.Path == "/v2/video_generation":
-			_, _ = w.Write([]byte(`{"base_resp":{"status_code":1004,"status_msg":"invalid api key"}}`))
+			_, _ = w.Write([]byte(`{"task_id":"task-err","base_resp":{"status_code":1004,"status_msg":"invalid api key"}}`))
 		case r.Method == http.MethodGet && r.URL.Path == "/v2/query/video_generation/task-404":
-			_, _ = w.Write([]byte(`{"base_resp":{"status_code":1002,"status_msg":"task not found"}}`))
+			_, _ = w.Write([]byte(`{"task":{"id":"task-404","status":"succeeded","content":{"url":"https://example.com/out.mp4"}},"base_resp":{"status_code":1002,"status_msg":"task not found"}}`))
 		default:
 			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
 			w.WriteHeader(http.StatusNotFound)
@@ -201,6 +209,10 @@ func TestMiniMaxVideoResolution(t *testing.T) {
 		{"", "3840x2160", "4K"},
 		{"", "1080P", "1080P"},
 		{"", "bogus", "768P"},
+		{"-1920x1080", "", "768P"},
+		{"0x1080", "", "768P"},
+		{"1920x-1080", "", "768P"},
+		{"1920x0", "", "768P"},
 	}
 	for _, tc := range cases {
 		if got := minimaxVideoResolution(tc.resolution, tc.size); got != tc.want {
