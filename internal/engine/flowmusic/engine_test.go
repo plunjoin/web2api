@@ -42,8 +42,8 @@ func TestGenerateReturnsBothVersions(t *testing.T) {
 	if a.AudioURL != "https://storage.example.test/clips/clip-a-1.m4a" || a.URL != a.AudioURL || a.MIMEType != "audio/mp4" || a.Duration != 61.5 || a.WavURL == "" {
 		t.Fatalf("clip 字段不对: %+v", a)
 	}
-	if res.ABTestID != "ab-1" || res.SelectedModel != "Lyria 3.5" || res.SoundPrompt != "short lofi piano loop, 90 bpm" || len(res.Warnings) != 0 {
-		t.Fatalf("result 元数据不对: %+v", res)
+	if res.Meta.ABTestID != "ab-1" || res.Meta.SelectedModel != "Lyria 3.5" || res.Meta.SoundPrompt != "short lofi piano loop, 90 bpm" || len(res.Warnings) != 0 {
+		t.Fatalf("result 元数据不对: %+v", res.Meta)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -258,7 +258,7 @@ func TestServeMusicGenerationJSON(t *testing.T) {
 		Model    string   `json:"model"`
 		Data     []Clip   `json:"data"`
 		Warnings []string `json:"warnings"`
-		Flow     struct {
+		Music    struct {
 			SelectedModel   string `json:"selected_model"`
 			SoundPrompt     string `json:"sound_prompt"`
 			LyricsText      string `json:"lyrics_text"`
@@ -266,19 +266,23 @@ func TestServeMusicGenerationJSON(t *testing.T) {
 			BPM             int    `json:"bpm"`
 			Seed            int64  `json:"seed"`
 			ABTestID        string `json:"a_b_test_id"`
-		} `json:"flowmusic"`
+		} `json:"music"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 		t.Fatalf("响应不是 JSON: %v %s", err, rec.Body.String())
 	}
-	if out.Model != testModel || len(out.Data) != 2 || out.Data[1].Variant != "b" || out.Created == 0 {
+	if out.Model != testModel || len(out.Data) != 2 || out.Data[1].Variant != "B" || out.Created == 0 {
 		t.Fatalf("out = %+v", out)
+	}
+	// 统一规范：index 由网关按顺序重排、variant 大写。
+	if out.Data[0].Index != 0 || out.Data[1].Index != 1 {
+		t.Fatalf("index 未重新编号: %+v", out.Data)
 	}
 	if len(out.Warnings) != 1 || !strings.Contains(out.Warnings[0], "60") {
 		t.Fatalf("时长被夹紧应有 warning: %v", out.Warnings)
 	}
-	if out.Flow.SelectedModel != "Lyria 3.5" || out.Flow.LyricsText != "[Instrumental]\n[End - 1:00]" || out.Flow.DurationSeconds != float64(60) || out.Flow.BPM != 90 || out.Flow.Seed != 12345 || out.Flow.ABTestID != "ab-1" {
-		t.Fatalf("flowmusic 元数据 = %+v", out.Flow)
+	if out.Music.SelectedModel != "Lyria 3.5" || out.Music.LyricsText != "[Instrumental]\n[End - 1:00]" || out.Music.DurationSeconds != float64(60) || out.Music.BPM != 90 || out.Music.Seed != 12345 || out.Music.ABTestID != "ab-1" {
+		t.Fatalf("music 元数据 = %+v", out.Music)
 	}
 
 	// 参数错误 → InvalidRequest，不打上游。
@@ -357,7 +361,7 @@ func TestServeMusicGenerationBinary(t *testing.T) {
 		if err := e.ServeMusicGeneration(context.Background(), "/v1/music/generations", []byte(body), rec); err != nil {
 			t.Fatalf("%s: %v", format, err)
 		}
-		if rec.Body.String() != want || rec.Header().Get("X-Flowmusic-Clip-Count") != "2" {
+		if rec.Body.String() != want || rec.Header().Get("X-Web2api-Music-Clip-Count") != "2" {
 			t.Fatalf("%s: body=%q headers=%v", format, rec.Body.String(), rec.Header())
 		}
 	}
@@ -457,7 +461,7 @@ func TestGenerateIncludesImageWhenReady(t *testing.T) {
 	if res.Clips[0].ImageURL != "https://storage.example.test/assets/clip-a-1.jpg" {
 		t.Fatalf("第一次 /clips 就有封面时应直接返回: %q", res.Clips[0].ImageURL)
 	}
-	if strings.Contains(res.markdown(), "封面") == false {
-		t.Fatalf("Chat markdown 应包含封面: %s", res.markdown())
+	if markdown := engine.MusicMarkdownWithWarnings(res.Clips, res.Warnings); !strings.Contains(markdown, "封面") {
+		t.Fatalf("Chat markdown 应包含封面: %s", markdown)
 	}
 }

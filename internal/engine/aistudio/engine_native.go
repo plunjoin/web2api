@@ -633,6 +633,214 @@ func (e *NativeEngine) ChatStreamSink(ctx context.Context, req model.ChatRequest
 	return e.generate(ctx, req, sink)
 }
 
+// GenerateMusic 实现 engine.MusicEngine：按统一规范生成音乐。
+//
+// AI Studio 的音乐模型（Lyria）走对话协议，只是把响应模态设为 AUDIO，
+// 音频以 inline data 回来。这里把统一规范翻译成一次对话请求，
+// 再把返回的媒体事件翻译成统一的 MusicClip。
+func (e *NativeEngine) GenerateMusic(ctx context.Context, request engine.MusicRequest) (*engine.MusicResult, error) {
+	media, err := e.CollectMusicMedia(ctx, request)
+	if err != nil {
+		return nil, err
+	}
+	if len(media.Clips) == 0 {
+		return nil, fmt.Errorf("AI Studio 未返回音频内容")
+	}
+	for i := range media.Clips {
+		if media.Clips[i].Title == "" {
+			media.Clips[i].Title = request.Title
+		}
+		if media.Clips[i].Lyrics == "" {
+			media.Clips[i].Lyrics = request.Lyrics
+			media.Clips[i].Text = request.Lyrics
+		}
+	}
+	return &engine.MusicResult{
+		Clips:       media.Clips,
+		ActualModel: request.Model,
+		Engine:      e.name,
+		Usage:       media.Usage,
+	}, nil
+}
+
+// CollectMusicMedia 实现 engine.MusicMediaCollector：跑一次对话协议，
+// 把媒体事件直接收集成统一规范的片段（不走 Markdown 中转）。
+func (e *NativeEngine) CollectMusicMedia(ctx context.Context, request engine.MusicRequest) (engine.MusicMedia, error) {
+	prompt := strings.TrimSpace(request.SoundPrompt())
+	if prompt == "" {
+		return engine.MusicMedia{}, engine.InvalidRequest("缺少 prompt（风格描述）")
+	}
+	if strings.TrimSpace(request.Model) == "" {
+		return engine.MusicMedia{}, engine.InvalidRequest("缺少 model")
+	}
+	text := prompt
+	if lyrics := strings.TrimSpace(request.Lyrics); lyrics != "" {
+		text += "\n" + lyrics
+	}
+	chatReq := model.ChatRequest{
+		Model:    request.Model,
+		Messages: []model.ChatMessage{{Role: "user", Content: text}},
+	}
+	media, err := e.generateMedia(ctx, chatReq)
+	if err != nil {
+		return engine.MusicMedia{}, err
+	}
+	return media, nil
+}
+
+// generateMedia 跑一次生成，只收集媒体产物与用量（不拼 Markdown）。
+func (e *NativeEngine) generateMedia(ctx context.Context, req model.ChatRequest) (engine.MusicMedia, error) {
+	if e.service == nil {
+		return engine.MusicMedia{}, errors.New("AI Studio 未初始化")
+	}
+	genReq, err := e.buildGenerateRequest(req)
+	if err != nil {
+		return engine.MusicMedia{}, err
+	}
+	timeout := time.Duration(e.cfg.RequestTimeoutSeconds) * time.Second
+	cctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	if preferred := engine.PreferredAccount(ctx); preferred != "" {
+		if poolID := e.poolAccountID(preferred); poolID != "" {
+			genReq.AccountID = poolID
+		}
+	}
+	var (
+		chosenMu sync.Mutex
+		chosen   string
+	)
+	cctx = ContextWithAccountSelectionObserver(cctx, func(acc *Account) {
+		if acc == nil {
+			return
+		}
+		chosenMu.Lock()
+		chosen = acc.ID
+		chosenMu.Unlock()
+	})
+
+	events, err := e.service.Generate(cctx, genReq)
+	if err != nil && genReq.AccountID != "" {
+		genReq.AccountID = ""
+		events, err = e.service.Generate(cctx, genReq)
+	}
+	if err != nil {
+		e.setErr(err)
+		return engine.MusicMedia{}, err
+	}
+	var (
+		clips []engine.MusicClip
+		text  strings.Builder
+		usage *model.TokenUsage
+	)
+	for event := range events {
+		if event.Err != nil {
+			e.setErr(event.Err)
+			return engine.MusicMedia{}, event.Err
+		}
+		switch event.Kind {
+		case EventText:
+			text.WriteString(event.Text)
+		case EventMedia:
+			if event.Media == nil {
+				break
+			}
+			clip, ok := mediaClip(event.Media, len(clips))
+			if !ok {
+				break
+			}
+			clips = append(clips, clip)
+		case EventUsage:
+			if event.Usage != nil {
+				converted := nativeTokenUsage(*event.Usage)
+				usage = &converted
+			}
+		case EventError:
+			if event.Err != nil {
+				e.setErr(event.Err)
+				return engine.MusicMedia{}, event.Err
+			}
+			return engine.MusicMedia{}, errors.New("AI Studio 返回未知错误事件")
+		}
+	}
+	chosenMu.Lock()
+	served := chosen
+	chosenMu.Unlock()
+	if managed := e.managedAccountID(served); managed != "" {
+		engine.NoteServedAccount(ctx, managed)
+	}
+	return engine.MusicMedia{Clips: clips, Text: text.String(), Usage: usage}, nil
+}
+
+// mediaClip 把一个媒体事件翻译成统一规范的片段。
+func mediaClip(media *Media, index int) (engine.MusicClip, bool) {
+	url := strings.TrimSpace(media.URL)
+	clip := engine.MusicClip{Index: index, URL: url}
+	if url != "" {
+		clip.AudioURL = url
+	}
+	if len(media.Data) > 0 {
+		clip.B64JSON = base64.StdEncoding.EncodeToString(media.Data)
+	}
+	mime := strings.TrimSpace(media.MIME)
+	if mime == "" {
+		mime = "application/octet-stream"
+	}
+	clip.MIMEType = mime
+	if media.Duration > 0 {
+		clip.Duration = float64(media.Duration) / 1000
+	}
+	if clip.URL == "" && clip.B64JSON == "" {
+		return engine.MusicClip{}, false
+	}
+	return clip, true
+}
+
+// FetchMusicAudio 实现 engine.MusicBinaryFetcher：返回内联音频字节。
+//
+// AI Studio 原生协议只给 inline data，没有可下载的直链，
+// 所以直接把内联音频的字节交出去。
+func (e *NativeEngine) FetchMusicAudio(ctx context.Context, request engine.MusicRequest, result *engine.MusicResult, index int) (engine.MusicAudio, error) {
+	if result == nil || len(result.Clips) == 0 {
+		return engine.MusicAudio{}, fmt.Errorf("没有可返回的音频")
+	}
+	if index < 0 || index >= len(result.Clips) {
+		index = 0
+	}
+	clip := result.Clips[index]
+	if clip.B64JSON == "" {
+		return engine.MusicAudio{}, fmt.Errorf("该引擎只提供内联音频，无法按索引下载")
+	}
+	raw, err := base64.StdEncoding.DecodeString(clip.B64JSON)
+	if err != nil {
+		return engine.MusicAudio{}, fmt.Errorf("解析内联音频失败: %w", err)
+	}
+	mime := strings.TrimSpace(clip.MIMEType)
+	if mime == "" {
+		mime = "audio/mpeg"
+	}
+	return engine.MusicAudio{
+		Data:      raw,
+		MIME:      mime,
+		Name:      "music." + audioExtensionForMIME(mime),
+		ClipCount: len(result.Clips),
+	}, nil
+}
+
+// audioExtensionForMIME 按 MIME 推断文件扩展名。
+func audioExtensionForMIME(mime string) string {
+	switch strings.ToLower(strings.TrimSpace(mime)) {
+	case "audio/wav", "audio/x-wav", "audio/wave":
+		return "wav"
+	case "audio/mp4", "audio/m4a", "audio/x-m4a":
+		return "m4a"
+	case "audio/mpeg", "audio/mp3":
+		return "mp3"
+	default:
+		return "bin"
+	}
+}
+
 // GenerateVideo 创建视频长任务。视频协议与聊天 GenerateContent 是两套
 // 独立的 AI Studio RPC，必须通过 PooledService 取得账号租约后调用。
 func (e *NativeEngine) GenerateVideo(ctx context.Context, request VideoRequest) (VideoOperation, error) {

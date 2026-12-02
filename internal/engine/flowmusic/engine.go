@@ -510,14 +510,14 @@ func (e *Engine) Chat(ctx context.Context, req model.ChatRequest) (*model.ChatRe
 		Model:           req.Model,
 		Prompt:          prompt,
 		Instrumental:    true,
-		DurationSeconds: DefaultDurationSeconds,
+		DurationSeconds: engine.DefaultDurationSeconds,
 		Ghostwriter:     "standard",
 	}
 	res, err := e.Generate(ctx, mreq)
 	if err != nil {
 		return &model.ChatResult{Engine: e.name, Model: req.Model}, err
 	}
-	return &model.ChatResult{Text: res.markdown(), Engine: e.name, Model: req.Model, ActualModel: res.SelectedModel}, nil
+	return &model.ChatResult{Text: engine.MusicMarkdownWithWarnings(res.Clips, res.Warnings), Engine: e.name, Model: req.Model, ActualModel: res.ActualModel}, nil
 }
 
 // ChatStream 生成完成后一次性下发整段文本。

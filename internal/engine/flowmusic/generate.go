@@ -17,7 +17,6 @@ import (
 	"github.com/google/uuid"
 
 	"web2api/internal/engine"
-	"web2api/internal/model"
 )
 
 // publicClipBase 成品音频的公开存储前缀（无签名、下载不需要 Authorization）。
@@ -33,53 +32,11 @@ const publicAssetBaseDefault = "https://storage.googleapis.com/producer-app-publ
 const defaultImageWait = 90 * time.Second
 
 // Clip 是对外返回的一首歌（data[] 的一项）。
-type Clip struct {
-	Index       int     `json:"index"`
-	Variant     string  `json:"variant"`
-	ClipID      string  `json:"clip_id"`
-	OperationID string  `json:"operation_id,omitempty"`
-	Title       string  `json:"title,omitempty"`
-	URL         string  `json:"url"`
-	MIMEType    string  `json:"mime_type"`
-	AudioURL    string  `json:"audio_url"`
-	WavURL      string  `json:"wav_url,omitempty"`
-	ImageURL    string  `json:"image_url,omitempty"`
-	VideoURL    string  `json:"video_url,omitempty"`
-	Duration    float64 `json:"duration,omitempty"`
-	Lyrics      string  `json:"lyrics,omitempty"`
-	// Text 与现有 /v1/music/generations 的 data[].text 对齐（歌词文本）。
-	Text      string `json:"text,omitempty"`
-	HasVocals *bool  `json:"has_vocals,omitempty"`
-	CreatedAt string `json:"created_at,omitempty"`
-}
+// 统一规范下的音乐条目，各字段可缺省。
+type Clip = engine.MusicClip
 
-// Result 一次生成的结果。
-type Result struct {
-	Clips         []Clip
-	SelectedModel string
-	ABTestID      string
-	SoundPrompt   string
-	LyricsText    string
-	Warnings      []string
-}
-
-func (r *Result) markdown() string {
-	var b strings.Builder
-	for _, c := range r.Clips {
-		title := c.Title
-		if title == "" {
-			title = "Flow Music"
-		}
-		if c.ImageURL != "" {
-			fmt.Fprintf(&b, "![%s 封面](%s)\n", title, c.ImageURL)
-		}
-		fmt.Fprintf(&b, "![%s（版本 %s）](%s)\n", title, strings.ToUpper(c.Variant), c.AudioURL)
-	}
-	for _, w := range r.Warnings {
-		b.WriteString("\n> " + w)
-	}
-	return strings.TrimSpace(b.String())
-}
+// Result 一次生成的结果。统一规范下的音乐结果。
+type Result = engine.MusicResult
 
 // Generate 生成一首歌（上游 A/B 两个版本都返回）。
 func (e *Engine) Generate(ctx context.Context, req MusicRequest) (*Result, error) {
@@ -99,6 +56,7 @@ func (e *Engine) Generate(ctx context.Context, req MusicRequest) (*Result, error
 		if err == nil {
 			engine.NoteServedAccount(ctx, acc.id)
 			go e.refreshCredits(context.Background(), acc)
+			res.Engine = e.name
 			return res, nil
 		}
 		lastErr = err
@@ -132,10 +90,28 @@ func (e *Engine) Generate(ctx context.Context, req MusicRequest) (*Result, error
 	return nil, lastErr
 }
 
+// GenerateMusic 实现 engine.MusicEngine：统一规范下的音乐生成入口。
+func (e *Engine) GenerateMusic(ctx context.Context, req engine.MusicRequest) (*engine.MusicResult, error) {
+	return e.Generate(ctx, req)
+}
+
 // generateWith 用指定账号跑完整流程。started=true 表示上游已经接单（拿到过 job_id）。
 func (e *Engine) generateWith(ctx context.Context, acc *account, req MusicRequest, selected string) (*Result, bool, error) {
 	e.maybeRefreshCatalog(ctx, acc)
-	res := &Result{SelectedModel: selected, SoundPrompt: req.soundPrompt(), LyricsText: req.lyricsText()}
+	res := &Result{
+		ActualModel: selected,
+		Meta: engine.MusicMeta{
+			SelectedModel:   selected,
+			SoundPrompt:     req.SoundPrompt(),
+			LyricsText:      req.LyricsText(),
+			Instrumental:    req.Instrumental,
+			DurationSeconds: req.DurationSeconds,
+			AutoDuration:    req.DurationSeconds <= 0,
+			BPM:             req.BPM,
+			Seed:            req.Seed,
+			Ghostwriter:     req.Ghostwriter,
+		},
+	}
 	res.Warnings = append(res.Warnings, req.Warnings...)
 
 	convID, err := e.conversation(ctx, acc)
@@ -145,7 +121,7 @@ func (e *Engine) generateWith(ctx context.Context, acc *account, req MusicReques
 	started := false
 	var sr *songResult
 	for attempt := 0; attempt < 2; attempt++ {
-		body := req.toolCallBody(convID, uuid.NewString(), selected)
+		body := toolCallBody(req, convID, uuid.NewString(), selected)
 		var created struct {
 			JobID          string `json:"job_id"`
 			ConversationID string `json:"conversation_id"`
@@ -169,7 +145,7 @@ func (e *Engine) generateWith(ctx context.Context, acc *account, req MusicReques
 		}
 		return nil, started, err
 	}
-	res.ABTestID = sr.ABTestID
+	res.Meta.ABTestID = sr.ABTestID
 
 	versions := sr.versions()
 	slog.Info("flowmusic 生成进度",
@@ -725,18 +701,11 @@ func (e *Engine) lookupSibling(ctx context.Context, acc *account, sr *songResult
 
 // ---- /v1/music/generations ----
 
-// musicResponse 与网关 /v1/music/generations 的响应字段对齐（created/model/data/usage），
-// data[] 每项额外带 audio_url、wav_url、duration、title 等。
-type musicResponse struct {
-	Created   int64            `json:"created"`
-	Model     string           `json:"model"`
-	Data      []Clip           `json:"data"`
-	Usage     model.TokenUsage `json:"usage"`
-	Warnings  []string         `json:"warnings,omitempty"`
-	FlowMusic map[string]any   `json:"flowmusic"`
-}
-
 // ServeMusicGeneration 实现 engine.MusicGenerationEngine。
+//
+// 统一规范下所有音乐入口都返回同一个响应结构，网关拿到的是
+// engine.MusicResult，由网关统一渲染成 JSON；这个方法保留给
+// 「引擎自己写完整响应」的老路径（目前只有 Flow Music 在用）。
 // 参数错误、上游错误都以 error 返回（此时未写出任何内容），由网关统一写错误响应。
 func (e *Engine) ServeMusicGeneration(ctx context.Context, path string, body []byte, w engine.PassthroughWriter) error {
 	req, err := ParseMusicRequest(body)
@@ -747,74 +716,119 @@ func (e *Engine) ServeMusicGeneration(ctx context.Context, path string, body []b
 	if err != nil {
 		return err
 	}
-	switch req.ResponseFormat {
-	case "wav", "audio/wav", "m4a", "mp4", "audio/mp4", "audio", "binary":
+	if engine.WantsBinaryAudio(req.ResponseFormat) {
 		return e.writeBinary(ctx, res, req.ResponseFormat, w)
 	}
-	meta := map[string]any{
-		"selected_model": res.SelectedModel,
-		"sound_prompt":   res.SoundPrompt,
-		"lyrics_text":    res.LyricsText,
-		"ghostwriter":    req.Ghostwriter,
-		"instrumental":   req.Instrumental,
+	payload, err := json.Marshal(e.MusicResponse(req, res))
+	if err != nil {
+		return err
 	}
-	if req.DurationSeconds > 0 {
-		meta["duration_seconds"] = req.DurationSeconds
-	} else {
-		meta["duration_seconds"] = "auto"
-	}
-	if req.BPM > 0 {
-		meta["bpm"] = req.BPM
-	}
-	if req.Seed != nil {
-		meta["seed"] = *req.Seed
-	}
-	if res.ABTestID != "" {
-		meta["a_b_test_id"] = res.ABTestID
-	}
-	payload, _ := json.Marshal(musicResponse{
-		Created:   time.Now().Unix(),
-		Model:     req.Model,
-		Data:      res.Clips,
-		Warnings:  res.Warnings,
-		FlowMusic: meta,
-	})
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_, err = w.Write(payload)
 	return err
 }
 
-// writeBinary 直接返回第一首的音频（wav → wav_url，其余 → m4a）。上游不提供 mp3。
-func (e *Engine) writeBinary(ctx context.Context, res *Result, format string, w engine.PassthroughWriter) error {
-	if len(res.Clips) == 0 {
-		return &Error{Kind: kindUpstream, Message: "没有可下载的音频"}
+// MusicResponse 按统一规范渲染音乐响应。
+func (e *Engine) MusicResponse(req MusicRequest, res *Result) engine.MusicResponse {
+	meta := res.Meta
+	meta.DurationSeconds = req.DurationSeconds
+	meta.AutoDuration = req.DurationSeconds <= 0
+	meta.BPM = req.BPM
+	meta.Seed = req.Seed
+	meta.Ghostwriter = req.Ghostwriter
+	meta.Instrumental = req.Instrumental
+	if meta.SelectedModel == "" {
+		meta.SelectedModel = res.ActualModel
 	}
-	c := res.Clips[0]
+	if meta.SoundPrompt == "" {
+		meta.SoundPrompt = req.SoundPrompt()
+	}
+	if meta.LyricsText == "" {
+		meta.LyricsText = req.LyricsText()
+	}
+	out := engine.MusicResponse{
+		Created:  time.Now().Unix(),
+		Model:    req.Model,
+		Data:     engine.NormalizeMusicClips(res.Clips),
+		Warnings: res.Warnings,
+		Music:    meta,
+	}
+	if res.Usage != nil {
+		out.Usage = res.Usage.Normalize()
+	}
+	return out
+}
+
+// FetchMusicAudio 实现 engine.MusicBinaryFetcher：把成品音频下载成字节。
+func (e *Engine) FetchMusicAudio(ctx context.Context, req MusicRequest, res *Result, index int) (engine.MusicAudio, error) {
+	if len(res.Clips) == 0 {
+		return engine.MusicAudio{}, &Error{Kind: kindUpstream, Message: "没有可下载的音频"}
+	}
+	if index < 0 || index >= len(res.Clips) {
+		index = 0
+	}
+	c := res.Clips[index]
 	target, mime := c.AudioURL, "audio/mp4"
-	if strings.Contains(format, "wav") && c.WavURL != "" {
+	if c.AudioURL == "" {
+		target = c.URL
+	}
+	if strings.Contains(strings.ToLower(req.ResponseFormat), "wav") && c.WavURL != "" {
 		target, mime = c.WavURL, "audio/wav"
+	}
+	if target == "" {
+		return engine.MusicAudio{}, &Error{Kind: kindUpstream, Message: "没有可下载的音频"}
 	}
 	client, err := e.httpClient(e.proxy)
 	if err != nil {
-		return err
+		return engine.MusicAudio{}, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
-		return err
+		return engine.MusicAudio{}, err
 	}
-	req.Header.Set("User-Agent", userAgent)
-	resp, err := client.Do(req)
+	httpReq.Header.Set("User-Agent", userAgent)
+	resp, err := client.Do(httpReq)
 	if err != nil {
-		return &Error{Kind: kindUpstream, Message: "下载音频失败: " + err.Error()}
+		return engine.MusicAudio{}, &Error{Kind: kindUpstream, Message: "下载音频失败: " + err.Error()}
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return &Error{Status: resp.StatusCode, Kind: kindUpstream, Message: "下载音频失败"}
+		return engine.MusicAudio{}, &Error{Status: resp.StatusCode, Kind: kindUpstream, Message: "下载音频失败"}
 	}
-	w.Header().Set("Content-Type", mime)
-	w.Header().Set("X-Flowmusic-Clip-Count", fmt.Sprintf("%d", len(res.Clips)))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
+	if err != nil {
+		return engine.MusicAudio{}, &Error{Kind: kindUpstream, Message: "下载音频失败: " + err.Error()}
+	}
+	return engine.MusicAudio{
+		Data:      data,
+		MIME:      mime,
+		Name:      "music." + audioExtension(mime),
+		ClipCount: len(res.Clips),
+	}, nil
+}
+
+// audioExtension 按 MIME 类型给出文件扩展名。
+func audioExtension(mime string) string {
+	switch strings.ToLower(strings.TrimSpace(mime)) {
+	case "audio/wav", "audio/x-wav":
+		return "wav"
+	case "audio/mpeg", "audio/mp3":
+		return "mp3"
+	default:
+		return "m4a"
+	}
+}
+
+// writeBinary 直接返回第一首的音频（wav → wav_url，其余 → m4a）。上游不提供 mp3。
+func (e *Engine) writeBinary(ctx context.Context, res *Result, format string, w engine.PassthroughWriter) error {
+	audio, err := e.FetchMusicAudio(ctx, MusicRequest{ResponseFormat: format}, res, 0)
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", audio.MIME)
+	w.Header().Set("X-Web2api-Music-Clip-Count", fmt.Sprintf("%d", audio.ClipCount))
 	w.WriteHeader(http.StatusOK)
-	_, err = io.Copy(w, resp.Body)
+	_, err = w.Write(audio.Data)
 	return err
 }

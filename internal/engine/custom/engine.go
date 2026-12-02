@@ -1088,6 +1088,79 @@ func (e *Engine) ChatStreamSink(ctx context.Context, req model.ChatRequest, sink
 	return e.chatLoop(ctx, req, sink)
 }
 
+// GenerateMusic 实现 engine.MusicEngine：按统一规范生成音乐。
+//
+// 与 chatLoop 同一套选号与错误语义：只有目录里声明了该模型的账号才有资格
+// 接单，账号级错误按同一规则冷却、换号。
+func (e *Engine) GenerateMusic(ctx context.Context, request engine.MusicRequest) (*engine.MusicResult, error) {
+	usable, _, _ := e.candidatesCtx(ctx, request.Model)
+	if len(usable) == 0 {
+		if _, err := e.pickCtx(ctx, request.Model); err != nil {
+			return nil, err
+		}
+		return nil, errors.New("custom: 没有可用账号")
+	}
+	var lastErr error
+	for _, acc := range usable {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		acc.mu.Lock()
+		up := acc.up
+		base := acc.creds.BaseURL
+		acc.mu.Unlock()
+		if up == nil {
+			lastErr = errors.New("上游客户端未初始化")
+			continue
+		}
+		res, err := up.GenerateMusic(ctx, request)
+		if err == nil && res != nil {
+			// 用量与路由组倍率按「第三方 Key 的具体上游地址」归因：
+			// custom|<base_url> 与模型目录快照、路由顺序里的供应商键同一口径。
+			if norm := upstream.NormalizeBaseURL(base); norm != "" {
+				res.Engine = catalogKey(norm)
+			} else {
+				res.Engine = e.name
+			}
+			engine.NoteServedAccount(ctx, acc.id)
+			return res, nil
+		}
+		if err != nil {
+			lastErr = err
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		msg := strings.ToLower(errString(err))
+		switch {
+		case strings.Contains(msg, "http 401") || strings.Contains(msg, "http 403") || strings.Contains(msg, "unauthorized"):
+			e.markCooldown(acc, "Key 无效或无权限", 30*time.Minute)
+		case strings.Contains(msg, "http 429") || strings.Contains(msg, "rate"):
+			e.markCooldown(acc, "上游限流", 2*time.Minute)
+		default:
+			if kind := engine.KindOf(ctx, request.Model); (model.ChatIncompatibleKind(kind) || kind == model.KindMusic) && isMediaMimeRejection(msg) {
+				return nil, engine.NewUnsupportedEndpoint(request.Model, kind)
+			}
+			if isHTTPStatus(err, 400) || isHTTPStatus(err, 404) || isHTTPStatus(err, 422) {
+				return nil, fmt.Errorf("custom: %w", err)
+			}
+			e.markCooldown(acc, "上游请求失败", time.Minute)
+		}
+	}
+	if lastErr != nil {
+		return nil, fmt.Errorf("custom: %w", lastErr)
+	}
+	return nil, errors.New("custom 没有可用账号")
+}
+
+// errString 取错误文案（nil 安全）。
+func errString(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
+}
+
 func (e *Engine) Status() map[string]any {
 	accounts := e.AccountStates()
 	ready := 0

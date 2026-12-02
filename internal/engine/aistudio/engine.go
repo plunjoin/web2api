@@ -97,6 +97,11 @@ func (b *Engine) ChatStreamSink(ctx context.Context, req model.ChatRequest, sink
 	return b.up.ChatStreamSink(ctx, req, sink)
 }
 
+// GenerateMusic 实现 engine.MusicEngine：按统一规范生成音乐。
+func (b *Engine) GenerateMusic(ctx context.Context, request engine.MusicRequest) (*engine.MusicResult, error) {
+	return b.up.GenerateMusic(ctx, request)
+}
+
 // Passthrough 是否透传多模态。
 func (b *Engine) Passthrough() bool { return b.up.Passthrough() }
 
