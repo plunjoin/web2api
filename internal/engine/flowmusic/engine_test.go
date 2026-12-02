@@ -388,3 +388,76 @@ func TestDurationValueShapes(t *testing.T) {
 		}
 	}
 }
+
+func TestCoverArrivesAfterAudio(t *testing.T) {
+	m, e, _ := readyEngine(t)
+	m.imageAfter = 3
+	res, err := e.Generate(context.Background(), mustParse(t, `{"model":"`+testModel+`","prompt":"x"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Clips) == 0 || res.Clips[0].ImageURL == "" {
+		t.Fatalf("等几轮后应拿到封面: %+v", res.Clips)
+	}
+	if want := "https://storage.example.test/assets/clip-a-1.jpg"; res.Clips[0].ImageURL != want {
+		t.Fatalf("image_url = %q", res.Clips[0].ImageURL)
+	}
+	m.mu.Lock()
+	n := m.clipsCalls
+	m.mu.Unlock()
+	if n < 3 {
+		t.Fatalf("应至少轮询 3 次 /clips, got %d", n)
+	}
+}
+
+func TestCoverTimeoutStillReturnsAudio(t *testing.T) {
+	m, e, _ := readyEngine(t)
+	m.omitImage = true
+	e.imageWait = 20 * time.Millisecond
+	// 不改 publicAssetBase，兜底会打到默认 GCS（测试环境应 404 / 失败），于是走告警。
+	res, err := e.Generate(context.Background(), mustParse(t, `{"model":"`+testModel+`","prompt":"x"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Clips) == 0 || res.Clips[0].AudioURL == "" {
+		t.Fatalf("没有封面也应返回音频: %+v", res.Clips)
+	}
+	if res.Clips[0].ImageURL != "" {
+		t.Fatalf("不应填入封面: %q", res.Clips[0].ImageURL)
+	}
+	if !strings.Contains(strings.Join(res.Warnings, "|"), "封面尚未生成") {
+		t.Fatalf("应提示封面未就绪: %v", res.Warnings)
+	}
+}
+
+func TestCoverPublicAssetFallback(t *testing.T) {
+	m, e, _ := readyEngine(t)
+	m.omitImage = true
+	e.imageWait = 20 * time.Millisecond
+	e.publicAssetBase = m.srv.URL + "/assets/"
+	res, err := e.Generate(context.Background(), mustParse(t, `{"model":"`+testModel+`","prompt":"x"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := m.srv.URL + "/assets/op-a-1.jpg"
+	if len(res.Clips) == 0 || res.Clips[0].ImageURL != want {
+		t.Fatalf("应从 operation_id 公开地址兜底: %+v", res.Clips)
+	}
+	if strings.Contains(strings.Join(res.Warnings, "|"), "封面尚未生成") {
+		t.Fatalf("兜底成功时不应再告警封面缺失: %v", res.Warnings)
+	}
+}
+
+func TestGenerateIncludesImageWhenReady(t *testing.T) {
+	_, e, _ := readyEngine(t)
+	res, err := e.Generate(context.Background(), mustParse(t, `{"model":"`+testModel+`","prompt":"x"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Clips[0].ImageURL != "https://storage.example.test/assets/clip-a-1.jpg" {
+		t.Fatalf("第一次 /clips 就有封面时应直接返回: %q", res.Clips[0].ImageURL)
+	}
+	if strings.Contains(res.markdown(), "封面") == false {
+		t.Fatalf("Chat markdown 应包含封面: %s", res.markdown())
+	}
+}

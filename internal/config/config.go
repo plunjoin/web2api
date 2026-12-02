@@ -164,6 +164,9 @@ type FlowMusicConfig struct {
 	AnonKey string `yaml:"anon_key"`
 	// TimeoutSeconds 单次生成（含排队、两个版本完成）的总超时，默认 300。
 	TimeoutSeconds int `yaml:"timeout_seconds"`
+	// ImageWaitSeconds 音频就绪后再等待封面 image_url 的秒数，默认 90。
+	// 超时仍返回音频，并在 warnings 里说明封面未就绪。
+	ImageWaitSeconds int `yaml:"image_wait_seconds"`
 }
 
 // On 引擎是否启用：未配置时默认开启，显式 false 才关闭。

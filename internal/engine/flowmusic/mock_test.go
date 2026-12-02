@@ -47,6 +47,11 @@ type mockFlow struct {
 	omitB bool
 	// audioBase 成品音频地址前缀；为空时用不可达的示例域名。
 	audioBase string
+	// imageAfter 第几次 /clips 才带 image_url（0 或 1 = 第一次就给）。
+	imageAfter int
+	// omitImage 为 true 时始终不返回 image_url。
+	omitImage  bool
+	clipsCalls int
 }
 
 func newMockFlow(t *testing.T) *mockFlow {
@@ -84,6 +89,17 @@ func (m *mockFlow) handle(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 	if r.URL.Path == "/auth/v1/token" {
 		m.handleRefresh(w, r, body)
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, "/assets/") {
+		if r.Method != http.MethodHead && r.Method != http.MethodGet {
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		w.Header().Set("Content-Type", "image/jpeg")
+		if r.Method == http.MethodGet {
+			_, _ = w.Write([]byte{0xff, 0xd8, 0xff, 0xd9}) // 最小 JPEG 标记
+		}
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, "/audio/") {
@@ -163,14 +179,19 @@ func (m *mockFlow) handle(w http.ResponseWriter, r *http.Request) {
 		_ = json.Unmarshal(body, &req)
 		m.mu.Lock()
 		m.clipsRequests = append(m.clipsRequests, req.ClipIDs)
+		m.clipsCalls++
+		calls := m.clipsCalls
+		imageAfter := m.imageAfter
+		omitImage := m.omitImage
 		m.mu.Unlock()
 		base := m.audioBase
 		if base == "" {
 			base = "https://storage.example.test/clips/"
 		}
+		readyImage := !omitImage && (imageAfter <= 1 || calls >= imageAfter)
 		clips := map[string]any{}
 		for _, id := range req.ClipIDs {
-			clips[id] = map[string]any{
+			item := map[string]any{
 				"id":         id,
 				"op_id":      "op-" + strings.TrimPrefix(id, "clip-"),
 				"title":      "Test Song " + id,
@@ -179,9 +200,12 @@ func (m *mockFlow) handle(w http.ResponseWriter, r *http.Request) {
 				"has_vocals": false,
 				"audio_url":  base + id + ".m4a",
 				"wav_url":    base + id + ".wav",
-				"image_url":  "https://storage.example.test/assets/" + id + ".jpg",
 				"video_url":  nil,
 			}
+			if readyImage {
+				item["image_url"] = "https://storage.example.test/assets/" + id + ".jpg"
+			}
+			clips[id] = item
 		}
 		writeJSONResp(w, map[string]any{"clips": clips})
 	default:

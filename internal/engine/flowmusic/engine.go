@@ -79,6 +79,10 @@ type Engine struct {
 
 	// pollInterval 状态轮询间隔（测试可调小）。
 	pollInterval time.Duration
+	// imageWait 音频和时长就绪后再等多久封面；默认 90s。超时仍返回音频并告警。
+	imageWait time.Duration
+	// publicAssetBase 封面公开存储前缀（测试可改写），默认 GCS producer-app-public/assets/。
+	publicAssetBase string
 
 	mu       sync.RWMutex
 	accounts []*account
@@ -100,18 +104,23 @@ type Engine struct {
 // New 构建引擎（账号通过 AddAccount 动态注入）。
 func New(cfg config.FlowMusicConfig, st *store.Store) *Engine {
 	e := &Engine{
-		name:         "flowmusic",
-		proxy:        strings.TrimSpace(cfg.Proxy),
-		baseURL:      strings.TrimRight(firstNonEmpty(cfg.BaseURL, DefaultBaseURL), "/"),
-		authURL:      strings.TrimRight(firstNonEmpty(cfg.AuthURL, DefaultAuthURL), "/"),
-		anonKey:      strings.TrimSpace(cfg.AnonKey),
-		timeout:      5 * time.Minute,
-		pollInterval: 3 * time.Second,
-		ids:          map[string]int{},
-		clients:      map[string]*http.Client{},
+		name:            "flowmusic",
+		proxy:           strings.TrimSpace(cfg.Proxy),
+		baseURL:         strings.TrimRight(firstNonEmpty(cfg.BaseURL, DefaultBaseURL), "/"),
+		authURL:         strings.TrimRight(firstNonEmpty(cfg.AuthURL, DefaultAuthURL), "/"),
+		anonKey:         strings.TrimSpace(cfg.AnonKey),
+		timeout:         5 * time.Minute,
+		pollInterval:    3 * time.Second,
+		imageWait:       defaultImageWait,
+		publicAssetBase: publicAssetBaseDefault,
+		ids:             map[string]int{},
+		clients:         map[string]*http.Client{},
 	}
 	if cfg.TimeoutSeconds > 0 {
 		e.timeout = time.Duration(cfg.TimeoutSeconds) * time.Second
+	}
+	if cfg.ImageWaitSeconds > 0 {
+		e.imageWait = time.Duration(cfg.ImageWaitSeconds) * time.Second
 	}
 	if st != nil {
 		e.st = st

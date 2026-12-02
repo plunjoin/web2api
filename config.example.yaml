@@ -166,6 +166,7 @@ engines:
     proxy: ""
     anon_key: ""
     timeout_seconds: 300           # 单次生成总超时（两个版本都完成）
+    image_wait_seconds: 90         # 音频就绪后再等封面 image_url 的秒数；超时仍返回音频
 
   # 第三方 OpenAI（Base URL + API Key）
   custom:

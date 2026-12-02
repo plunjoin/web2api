@@ -24,6 +24,14 @@ import (
 // 仅在 /__api/clips 没给 audio_url 时用来兜底拼地址。
 const publicClipBase = "https://storage.googleapis.com/producer-app-public/clips/"
 
+// publicAssetBaseDefault 封面的公开存储前缀。实测封面不在 /clips/{clip_id}.jpg
+// （会 404），而在 /assets/{operation_id}.jpg（JPEG）。
+const publicAssetBaseDefault = "https://storage.googleapis.com/producer-app-public/assets/"
+
+// defaultImageWait 音频和时长就绪后再等封面的默认时长。封面经常比音频晚出现
+// （实测约 17 秒返回时还没有，数分钟内会出现）；等不到也不让整次生成失败。
+const defaultImageWait = 90 * time.Second
+
 // Clip 是对外返回的一首歌（data[] 的一项）。
 type Clip struct {
 	Index       int     `json:"index"`
@@ -36,6 +44,7 @@ type Clip struct {
 	AudioURL    string  `json:"audio_url"`
 	WavURL      string  `json:"wav_url,omitempty"`
 	ImageURL    string  `json:"image_url,omitempty"`
+	VideoURL    string  `json:"video_url,omitempty"`
 	Duration    float64 `json:"duration,omitempty"`
 	Lyrics      string  `json:"lyrics,omitempty"`
 	// Text 与现有 /v1/music/generations 的 data[].text 对齐（歌词文本）。
@@ -60,6 +69,9 @@ func (r *Result) markdown() string {
 		title := c.Title
 		if title == "" {
 			title = "Flow Music"
+		}
+		if c.ImageURL != "" {
+			fmt.Fprintf(&b, "![%s 封面](%s)\n", title, c.ImageURL)
 		}
 		fmt.Fprintf(&b, "![%s（版本 %s）](%s)\n", title, strings.ToUpper(c.Variant), c.AudioURL)
 	}
@@ -377,6 +389,13 @@ func (e *Engine) collectClips(ctx context.Context, acc *account, sr *songResult,
 			}
 			warnings = append(warnings, fmt.Sprintf("版本 %s 的 /__api/clips 没有 audio_url，已按公开存储规则拼接地址", strings.ToUpper(v.Variant)))
 		}
+		if c.ImageURL == "" {
+			if cover := e.lookupPublicCover(ctx, acc, c.OperationID); cover != "" {
+				c.ImageURL = cover
+			} else {
+				warnings = append(warnings, fmt.Sprintf("版本 %s 的封面尚未生成，已先返回音频", strings.ToUpper(v.Variant)))
+			}
+		}
 		clips = append(clips, c)
 	}
 	return clips, warnings, nil
@@ -432,6 +451,7 @@ type clipJSON struct {
 	AudioURL        string          `json:"audio_url"`
 	WavURL          string          `json:"wav_url"`
 	ImageURL        string          `json:"image_url"`
+	VideoURL        string          `json:"video_url"`
 	CreatedAt       string          `json:"created_at"`
 	Operation       struct {
 		ABTestID string `json:"a_b_test_id"`
@@ -449,7 +469,8 @@ func buildClip(c clipJSON, v version) Clip {
 		URL:         c.AudioURL,
 		MIMEType:    "audio/mp4",
 		WavURL:      c.WavURL,
-		ImageURL:    c.ImageURL,
+		ImageURL:    strings.TrimSpace(c.ImageURL),
+		VideoURL:    strings.TrimSpace(c.VideoURL),
 		Duration:    clipDuration(c),
 		Lyrics:      lyrics,
 		Text:        lyrics,
@@ -561,25 +582,48 @@ func lyricsValue(raw json.RawMessage) string {
 	return obj.Text
 }
 
-// fetchClips POST /__api/clips {"clip_ids":[...]}；audio_url 还没就绪时短暂重试。
+// fetchClips POST /__api/clips {"clip_ids":[...]}。
+// 先等到 audio_url 和 duration 就绪，再在 imageWait 内继续轮询封面 image_url。
+// 封面超时不视为失败：调用方应保留音频并告警（必要时再走公开存储兜底）。
 func (e *Engine) fetchClips(ctx context.Context, acc *account, ids []string) (map[string]clipJSON, error) {
 	var out map[string]clipJSON
-	for attempt := 0; attempt < 4; attempt++ {
+	var audioReady time.Time
+	wait := e.imageWait
+	if wait <= 0 {
+		wait = defaultImageWait
+	}
+	for {
 		var raw struct {
 			Clips json.RawMessage `json:"clips"`
 		}
 		if err := e.getJSON(ctx, acc, http.MethodPost, "/__api/clips", map[string]any{"clip_ids": ids}, &raw); err != nil {
+			// 音频已经到手时，后续轮询失败不丢已有结果。
+			if !audioReady.IsZero() && out != nil {
+				slog.Info("flowmusic 等封面时 /clips 失败，先返回已有音频")
+				return out, nil
+			}
 			return nil, err
 		}
 		out = decodeClips(raw.Clips)
-		missing := false
+		audioMissing, imageMissing := false, false
 		for _, id := range ids {
 			c := out[id]
 			if c.AudioURL == "" || clipDuration(c) == 0 {
-				missing = true
+				audioMissing = true
+			}
+			if strings.TrimSpace(c.ImageURL) == "" {
+				imageMissing = true
 			}
 		}
-		if !missing {
+		if !audioMissing && audioReady.IsZero() {
+			audioReady = time.Now()
+			slog.Info("flowmusic 音频已就绪", "clips", len(ids), "has_image", !imageMissing)
+		}
+		if !audioMissing && !imageMissing {
+			return out, nil
+		}
+		if !audioMissing && time.Since(audioReady) >= wait {
+			slog.Info("flowmusic 等待封面超时", "wait", wait.String(), "has_image", !imageMissing)
 			return out, nil
 		}
 		select {
@@ -588,7 +632,41 @@ func (e *Engine) fetchClips(ctx context.Context, acc *account, ids []string) (ma
 		case <-time.After(e.pollInterval):
 		}
 	}
-	return out, nil
+}
+
+// lookupPublicCover 在 /__api/clips 一直没给 image_url 时，按实测规则探测
+// 公开地址 assets/{operation_id}.jpg（HEAD，不需要鉴权）。
+func (e *Engine) lookupPublicCover(ctx context.Context, acc *account, opID string) string {
+	opID = strings.TrimSpace(opID)
+	if opID == "" {
+		return ""
+	}
+	base := e.publicAssetBase
+	if base == "" {
+		base = publicAssetBaseDefault
+	}
+	u := strings.TrimRight(base, "/") + "/" + url.PathEscape(opID) + ".jpg"
+	client, err := e.httpClient(acc.proxy(e.proxy))
+	if err != nil {
+		return ""
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, u, nil)
+	if err != nil {
+		return ""
+	}
+	req.Header.Set("User-Agent", userAgent)
+	resp, err := client.Do(req)
+	if err != nil {
+		return ""
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return ""
+	}
+	if ct := resp.Header.Get("Content-Type"); ct != "" && !strings.HasPrefix(ct, "image/") && !strings.Contains(ct, "octet-stream") {
+		return ""
+	}
+	return u
 }
 
 // decodeClips 兼容 {"<id>": {...}} 与 [{...}] 两种形态。

@@ -131,7 +131,7 @@ curl http://localhost:8800/v1/music/generations \
 }
 ```
 
-- 音频地址是公开存储地址，下载**不需要**带 Authorization。`audio_url` 是 m4a（AAC），`wav_url` 是无损 WAV。
+- 音频和封面地址都是公开存储，下载**不需要**带 Authorization。`audio_url` 是 m4a（AAC），`wav_url` 是无损 WAV，`image_url` 是封面 JPEG（常见约 1408×768）。封面通常比音频晚几秒到一两分钟；等不到时 `image_url` 为空，并出现在 `warnings` 里。
 - `warnings` 只在有提示时出现，例如时长被夹紧、上游只返回了一个版本、某个版本失败（另一首仍然返回）、首次 `tool_call_failure` 已自动重试。
 - 也可以用 `/v1/chat/completions` 调这两个模型：取最后一条 user 消息当 prompt，按纯音乐、60 秒生成，回复内容是两首的 Markdown 音频链接。
 
@@ -157,11 +157,12 @@ curl http://localhost:8800/v1/music/generations \
 2. `POST /__api/producer/tool-call`，工具 `audio__create_song`，参数 `sound_prompt` / `lyrics_id` / `seed` / `title`；歌词放在 `client_context.lyrics_id_map`，`lyrics_id` 是歌词文本的 UUIDv5（与网页端算法一致；纯 `[Instrumental]` 或空歌词时为空串）。
 3. `GET /__api/messages/{job_id}/stream`（SSE），从 `tool-return` 里读 A 版 `operation_id` / `clip_id`、B 版 `operation_id_b` / `clip_id_b` 和 `a_b_test_id`。断流时带 `last_id` 续接，最多 3 次。
 4. 两个版本并行轮询 `GET /__api/audio-create-song-status/{operation_id}`，直到 `complete` / `error` / `flagged`。
-5. `POST /__api/clips {"clip_ids": [...]}` 取标题、时长、音频地址。
+5. `POST /__api/clips {"clip_ids": [...]}` 取标题、时长、音频地址和封面。音频就绪后如果还没有 `image_url`，再继续轮询最多 90 秒（`engines.flowmusic.image_wait_seconds`，可改）。仍没有时会探测公开地址 `https://storage.googleapis.com/producer-app-public/assets/{operation_id}.jpg`（封面不在 `/clips/{clip_id}.jpg`）。还没有就先返回音频，并在 `warnings` 里说明。`video_url` 若上游提供会一并返回，但不会为视频额外等待。
 
 已知限制：
 
 - 上游并不总是返回 A/B 两个版本：tool-return 里没有 `clip_id_b` / `operation_id_b` / `a_b_test_id` 时，响应只有 `data[0]`，并在 `warnings` 里说明。网页端同样把 B 版当作可选。
 - `/clips/auth-user` 兄弟版本兜底、Ghostwriter Pro 尚未全部在线验证。刷新端点与 `POST /__api/conversation/create` 已在联调中验证。
 - 状态接口在 `complete` 之前的中间状态值以上游为准，网关只认终态。
-- 不支持 mp3 输出、音乐视频、续写、翻唱、分轨。
+- 不支持 mp3 输出、续写、翻唱、分轨；音乐视频若上游给了 `video_url` 会原样返回，但本引擎不会主动生成或等待视频。
+- 封面晚于音频出现是正常的。默认最多再等 90 秒；超时仍返回音频。
