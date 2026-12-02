@@ -3167,7 +3167,12 @@ func (m *Manager) ServePassthrough(ctx context.Context, method, path string, bod
 
 // ServeMusicGeneration 把 POST /v1/music/generations 交给原生实现了音乐接口、
 // 且在目录里声明了该模型的引擎（engine.MusicGenerationEngine，如 flowmusic）。
-// handled=false 表示没有这类引擎认领，调用方继续走透传 / Chat 回退。
+//
+// 这种引擎自己写完整响应，一次返回多首、支持 bpm/seed/时长等参数，
+// 失败时不再回退到别的路径（避免重复生成、重复扣积分）。
+// 类型化的 engine.MusicEngine（各引擎统一实现的契约）由 Manager.GenerateMusic
+// 承担，见 musicEnginePlan。
+// handled=false 表示没有这类引擎认领，调用方继续走类型化生成 / 透传 / Chat 回退。
 // 声明了模型但当前不可用时返回 handled=true 与该引擎的真实错误，不再把请求
 // 透传给不认识这个模型的上游。
 func (m *Manager) ServeMusicGeneration(ctx context.Context, modelID, path string, body []byte, w engine.PassthroughWriter) (bool, error) {
@@ -3193,6 +3198,171 @@ func (m *Manager) ServeMusicGeneration(ctx context.Context, modelID, path string
 		return true, native.ServeMusicGeneration(ctx, path, body, w)
 	}
 	return false, nil
+}
+
+// musicProvider 是一个可接音乐生成的供应商：引擎名 + 它的音乐能力。
+type musicProvider struct {
+	name  string
+	music engine.MusicEngine
+}
+
+// musicEnginePlan 返回本次音乐请求按顺序尝试的供应商。
+//
+// 和视频、对话用同一套选路：目录里有这个模型 ID、并且当前真能接单的引擎，
+// 按供应商顺序和路由组排。类型化实现（engine.MusicEngine）优先，
+// 老式的「引擎自己写响应」（engine.MusicGenerationEngine）作为兜底。
+func (m *Manager) musicEnginePlan(modelName string) ([]musicProvider, error) {
+	name := model.CanonicalModelID(modelName)
+	if name == "" {
+		return nil, engine.NewModelNotFound(modelName, "")
+	}
+	if m.modelDisabled(name) {
+		return nil, engine.NewModelDisabled(modelName)
+	}
+	var list []musicProvider
+	seen := map[engine.Engine]bool{}
+	add := func(music engine.MusicEngine, eng engine.Engine) {
+		if music == nil || eng == nil || seen[eng] {
+			return
+		}
+		seen[eng] = true
+		list = append(list, musicProvider{name: eng.Name(), music: music})
+	}
+	claimed := false
+	for _, eng := range m.orderedServeEngines(name) {
+		claimed = true
+		add(m.asMusicEngine(eng), eng)
+	}
+	if !claimed {
+		// 没人按目录认领：显式声明成音乐模型的仍要能走 /v1/music/generations。
+		if kind, ok := m.declaredKindOf(name); ok && kind == model.KindMusic {
+			if list := m.declaredMusicProviders(name); len(list) > 0 {
+				return list, nil
+			}
+			return nil, m.declaredMusicUnavailable(name)
+		}
+		return nil, engine.NewModelNotFound(modelName, m.ownershipHint(modelName))
+	}
+	if len(list) == 0 {
+		if kind, ok := m.declaredKindOf(name); ok && kind == model.KindMusic {
+			if extra := m.declaredMusicProviders(name); len(extra) > 0 {
+				return append(list, extra...), nil
+			}
+		}
+		return nil, m.musicEndpointMismatch(name)
+	}
+	return list, nil
+}
+
+// declaredMusicProviders 列出「显式声明成音乐模型」时仍可承接的供应商：
+// 引擎实现了音乐能力、并且当前就绪。目录里有没有这个 ID 不作数——
+// 第三方供应商不一定提供目录。
+func (m *Manager) declaredMusicProviders(modelName string) []musicProvider {
+	var owned, rest []musicProvider
+	seen := map[engine.Engine]bool{}
+	for _, engName := range m.engineOrder {
+		eng, ok := m.engines[engName]
+		if !ok || eng == nil || !eng.Ready() || seen[eng] {
+			continue
+		}
+		music := m.asMusicEngine(eng)
+		if music == nil {
+			continue
+		}
+		seen[eng] = true
+		provider := musicProvider{name: eng.Name(), music: music}
+		if engineHasModel(eng, modelName) {
+			owned = append(owned, provider)
+			continue
+		}
+		rest = append(rest, provider)
+	}
+	return append(owned, rest...)
+}
+
+// declaredMusicUnavailable 说明「模型声明成音乐，但没有任何供应商能接」。
+func (m *Manager) declaredMusicUnavailable(modelName string) error {
+	return &engine.UnsupportedEndpointError{
+		Model: modelName,
+		Kind:  model.KindMusic,
+		Detail: fmt.Sprintf("模型 %q 已声明为音乐模型，但当前号池里没有能生成音乐的供应商（%s）。请先在管理台为该模型添加支持音乐的上游账号，或检查引擎状态",
+			modelName, engine.EndpointForKind(model.KindMusic)),
+	}
+}
+
+// musicEndpointMismatch 目录认领了这个模型，但认领方都接不了音乐生成。
+func (m *Manager) musicEndpointMismatch(name string) error {
+	var owners []string
+	for _, engName := range m.engineOrder {
+		eng := m.engines[engName]
+		if eng != nil && eng.Ready() && engineCanServeModelNow(eng, name) {
+			owners = append(owners, engName)
+		}
+	}
+	detail := fmt.Sprintf("模型 %q 的供应商（%s）不生成音乐，请改用 POST /v1/chat/completions", name, strings.Join(owners, "、"))
+	return &engine.UnsupportedEndpointError{Model: name, Kind: model.KindMusic, Detail: detail}
+}
+
+// asMusicEngine 把引擎适配成统一规范的音乐生成接口。
+func (m *Manager) asMusicEngine(eng engine.Engine) engine.MusicEngine {
+	if eng == nil {
+		return nil
+	}
+	if music, ok := eng.(engine.MusicEngine); ok {
+		return music
+	}
+	return nil
+}
+
+// MusicAudioFetcher 找到能替网关下载音频字节的引擎。
+//
+// 网关没有 http.Client，下载只能留在引擎里：要么它已经有字节（inline audio），
+// 要么它能自己去上游取（Flow Music 的成品直链）。
+func (m *Manager) MusicAudioFetcher(modelName string) (engine.MusicBinaryFetcher, bool) {
+	list, err := m.musicEnginePlan(modelName)
+	if err != nil {
+		return nil, false
+	}
+	for _, provider := range list {
+		eng := m.engines[provider.name]
+		if eng == nil {
+			continue
+		}
+		if fetcher, ok := eng.(engine.MusicBinaryFetcher); ok {
+			return fetcher, true
+		}
+	}
+	return nil, false
+}
+
+// GenerateMusic 按统一规范生成音乐。按供应商顺序尝试，一家失败再换下一家；
+// 参数错误不换（换一家也一样）。
+func (m *Manager) GenerateMusic(ctx context.Context, request engine.MusicRequest) (*engine.MusicResult, error) {
+	// 显式声明的用途要挂到 ctx 上：引擎内部（如 upstream）据此判断这是音乐模型，
+	// 才会走音乐生成协议而不是普通对话。
+	ctx = m.withDeclaredKindCtx(ctx, request.Model)
+	list, err := m.musicEnginePlan(request.Model)
+	if err != nil {
+		return nil, err
+	}
+	var lastErr error
+	for i, provider := range list {
+		res, err := provider.music.GenerateMusic(ctx, request)
+		if err == nil {
+			if res != nil && res.Engine == "" {
+				res.Engine = provider.name
+			}
+			return res, nil
+		}
+		lastErr = err
+		if i == len(list)-1 || !shouldFailover(ctx, err) {
+			break
+		}
+	}
+	if lastErr == nil {
+		lastErr = fmt.Errorf("没有可用的音乐生成引擎")
+	}
+	return nil, lastErr
 }
 
 // ServeModelPassthrough 按模型路由多模态透传：请求体的模型命中订阅/custom 引擎目录时，

@@ -8,6 +8,7 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"sort"
 	"strconv"
 	"strings"
@@ -296,6 +297,10 @@ func shouldFailover(ctx context.Context, err error) bool {
 	switch {
 	case engine.IsModelNotFound(err), engine.IsModelDisabled(err),
 		engine.IsUnsupportedEndpoint(err), engine.IsToolsNotSupported(err):
+		return false
+	}
+	// 参数问题（引擎已明确判定请求无效）换供应商也一样失败。
+	if errors.Is(err, engine.ErrInvalidRequest) {
 		return false
 	}
 	// 参数/格式类 4xx 是「这次请求」的问题，换供应商也一样。
