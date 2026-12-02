@@ -9,6 +9,7 @@ const mediaAPIOverview = `所有生成请求使用 Authorization: Bearer sk-...�
 | --- | --- |
 | 图片生成 | POST /v1/images/generations；上游实现了该接口就原样透传，Flow / AI Studio native 则转成内部生成。也可用 POST /v1/chat/completions 选择图片模型 |
 | 音频生成 | POST /v1/chat/completions 选择 TTS/音频模型；或 POST /v1/audio/speech 透传，需上游实现该接口 |
+| 音乐生成 | POST /v1/music/generations（等价别名 POST /v1/audio/generations），所有供应商共用同一套请求字段与响应结构；也可 POST /v1/chat/completions 选择音乐模型 |
 | 视频生成 | POST /v1/videos → GET /v1/videos/{id} → GET /v1/videos/{id}/content，所有视频模型通用（AI Studio native、Google Flow、第三方 OpenAI 兼容视频与 MiniMax），不依赖 upstream 透传 |
 
 native 图片和音频生成返回聊天 JSON，媒体位于 choices[0].message.content 中的 Markdown 链接，通常是 data:MIME;base64,...。图片/音频专用透传接口直接保留上游的响应结构。
@@ -16,6 +17,73 @@ native 图片和音频生成返回聊天 JSON，媒体位于 choices[0].message.
 /v1/images/generations 两条路都通：目标上游自己实现了该接口就原样透传；没有实现（Google Flow 等只有生成能力的引擎）则转成内部生成调用，返回标准 {"created":…,"data":[{"b64_json":…}]} 结构。
 
 /v1/docs 返回可导入 Postman、Insomnia 或 Swagger UI 的 OpenAPI 3.1 JSON，无需 API Key。下面每个生成接口均提供请求字段、示例及结果读取说明。`
+
+// musicAPIDescription 是音乐生成统一接口的说明。
+//
+// 所有音乐入口共用这一套字段与结构，基准是 Flow Music（Lyria）的规范：
+// 一次请求说清要生成什么（风格、歌词、时长、BPM、种子），
+// 一次响应给出生成出来的歌（data[]，可能多首）。
+const musicAPIDescription = `所有音乐生成接口共用一套请求字段与响应结构，基准是 Flow Music（Lyria）的规范。无论底层是 Flow Music、AI Studio 原生、AI Studio upstream 还是第三方 OpenAI 兼容上游，调用方看到的形状完全一样。
+
+## 请求
+
+` + "```json\n" + `{
+  "model": "lyria-3.5",
+  "prompt": "lofi piano, 90 bpm",
+  "lyrics": "今天也要好好吃饭",
+  "duration": 90,
+  "bpm": 90,
+  "seed": 7,
+  "title": "雾中的森林",
+  "ghostwriter": "standard"
+}
+` + "```\n" + `
+model 必填，取 GET /v1/models 里的音乐模型 ID。prompt 是风格描述，必填；也可用 sound / sound_prompt / style / input / messages 代替（优先级依次递减），这样从 Chat 迁过来的调用方不用改代码。
+
+instrumental 不传时按歌词推断：有歌词就是人声歌，没有歌词就是纯音乐；显式传 instrumental=true 时忽略 lyrics。
+
+duration 接受 90、"90"、"1:30"、"auto"，也接受 seconds / duration_seconds / length_s 这几个别名。有效范围 60–180 秒，超出会截断到边界并在 warnings 里说明；传 0 或 "auto" 表示时长由上游决定。
+
+bpm 是 1–999 的整数。没有独立 BPM 字段的上游按 "<prompt>, <bpm> bpm" 拼进风格描述，所以各家的听感差异被抹平。seed 是 0–2^53-1 的整数，不传则每次结果不同。
+
+response_format 决定响应形态：空或 json 返回下面的 JSON；mp3 / wav / m4a / audio / binary 直接返回音频字节（Content-Type 为对应的音频类型），此时一共产出几首看响应头 X-Web2api-Music-Clip-Count。
+
+## 响应
+
+` + "```json\n" + `{
+  "created": 1760000000,
+  "model": "lyria-3.5",
+  "data": [
+    {"index": 0, "variant": "A", "clip_id": "...", "title": "雾中的森林", "url": "https://.../a.m4a", "duration": 90, "lyrics": "...", "has_vocals": true},
+    {"index": 1, "variant": "B", "clip_id": "...", "title": "雾中的森林", "url": "https://.../b.m4a", "duration": 90, "lyrics": "...", "has_vocals": true}
+  ],
+  "usage": {"prompt_tokens": 12, "completion_tokens": 0, "total_tokens": 12, "estimated": true},
+  "music": {"selected_model": "lyria-3.5", "sound_prompt": "lofi piano, 90 bpm", "lyrics_text": "...", "instrumental": false, "duration_seconds": 90, "bpm": 90, "seed": 7, "ghostwriter": "standard"}
+}
+` + "```\n" + `
+data[] 每一项是一首歌。variant 标版本（一次生成出 A/B 两版时是 "A" / "B"，只有一版时缺省）。url 是音频直链，b64_json 是内联音频的 Base64（上游只给字节时用），mime_type 是音频类型。字段都可缺省：调用方按需取用，缺的就是上游没给。
+
+music 是生成元信息，把「实际生效的」内容回显出来：selected_model 是真正接单的上游模型，sound_prompt / lyrics_text 是实际生效的风格描述与歌词，duration_seconds / bpm / seed 是实际使用的参数，auto_duration 表示时长由上游决定，a_b_test_id 是上游的 A/B 批次 ID。
+
+## 调用示例
+
+` + "```bash\n" + `curl http://localhost:8800/v1/music/generations \
+  -H 'Authorization: Bearer sk-xxxxxxxx' \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"lyria-3.5","prompt":"lofi piano","lyrics":"今天也要好好吃饭","duration":90,"bpm":90}' \
+  -o music.json
+` + "```\n" + `
+POST /v1/audio/generations 是同一个接口的别名，返回结构完全一致。要字节就把 response_format 设成 mp3：
+
+` + "```bash\n" + `curl http://localhost:8800/v1/music/generations \
+  -H 'Authorization: Bearer sk-xxxxxxxx' \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"lyria-3.5","prompt":"lofi piano","response_format":"mp3"}' \
+  -o music.mp3
+` + "```\n" + `
+音乐模型也能走 POST /v1/chat/completions：这时返回聊天 JSON，音频在 choices[0].message.content 的 Markdown 媒体里（可能是 data URI，也可能是直链）。
+
+参数问题返回 400（invalid_request_error），模型不存在或已下架返回 404（model_not_found / model_unavailable），上游限流返回 429，上游失败返回 502。上游自己返回的状态码会原样透出，不会一律说成 502。`
 
 const nativeMediaDescription = `## 图片生成（AI Studio native）
 
@@ -210,10 +278,10 @@ func addMediaPassthroughDocs(paths, schemas map[string]any) {
 	audio["responses"].(map[string]any)["200"] = map[string]any{"description": "上游音频二进制，格式由上游和 response_format 决定", "content": map[string]any{"audio/mpeg": map[string]any{"schema": map[string]any{"type": "string", "format": "binary"}}, "audio/wav": map[string]any{"schema": map[string]any{"type": "string", "format": "binary"}}, "application/octet-stream": map[string]any{"schema": map[string]any{"type": "string", "format": "binary"}}}}
 	paths["/v1/audio/speech"] = map[string]any{"post": audio}
 	// OpenAPI 模板路径参数需显式声明；泛型路径仍供其他上游端点参考。
-	for _, path := range []string{"/v1/images/{path}", "/v1/audio/{path}", "/v1/files/{path}", "/v1/embeddings/{path}"} {
+	for _, path := range []string{"/v1/images/{path}", "/v1/audio/{path}", "/v1/music/{path}", "/v1/files/{path}", "/v1/embeddings/{path}"} {
 		item := paths[path].(map[string]any)
 		item["parameters"] = []any{map[string]any{"name": "path", "in": "path", "required": true, "description": "上游端点后缀，字段、方法和响应以对应上游文档为准。", "schema": map[string]any{"type": "string"}}}
-		item["post"].(map[string]any)["description"] = "仅 engine_aistudio.mode=upstream 且 passthrough=true 可用，需上游实现对应端点。图片生成见 /v1/images/generations（原生与透传都支持），语音生成见 /v1/audio/speech；native 模式媒体生成见 /v1/chat/completions。"
+		item["post"].(map[string]any)["description"] = "仅 engine_aistudio.mode=upstream 且 passthrough=true 可用，需上游实现对应端点。图片生成见 /v1/images/generations（原生与透传都支持），语音生成见 /v1/audio/speech，音乐生成见 /v1/music/generations（统一规范，所有供应商通用）；native 模式媒体生成见 /v1/chat/completions。"
 	}
 }
 

@@ -1383,6 +1383,8 @@ fs.writeFileSync("out.wav", Buffer.from(r.output_audio.data, "base64"));
 - **如何选择 WAV：** 官方示例只写了 `response_format: {type:"audio"}`，没有给出具体的 `mime_type` 值。按参考枚举推测应为 `audio/wav`，**【待确认】**。
 - 响应可能是歌词文本块和音频块交错排列，复杂情况下要遍历 `steps`，不能只靠便捷属性。
 
+> 以上是**官方协议**的说明。web2api 对音乐生成另有一套统一的对外规范：`POST /v1/music/generations`（别名 `POST /v1/audio/generations`）用 `prompt` / `lyrics` / `duration` / `bpm` / `seed` / `title` / `ghostwriter` 表达请求，响应是 `data[]` + `music` 元信息，Flow Music、AI Studio 原生、upstream 与第三方上游完全一致。见[音乐生成（统一规范）](/api/music)。官方 Interactions 的 `response_format` 对象不适用于该入口。
+
 ```bash
 curl -X POST "https://generativelanguage.googleapis.com/v1beta/interactions" \
   -H "x-goog-api-key: $GEMINI_API_KEY" -H "Content-Type: application/json" \

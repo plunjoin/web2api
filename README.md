@@ -50,6 +50,12 @@ OpenAI 兼容 API。路由只有一条原则——**谁声明谁接**：模型�
 账号上游不提供该路径时会原样返回上游的 404。音乐和视频模型误发到 chat 端点、
 又没有能出媒体的引擎接单时，返回 `400 unsupported_endpoint` 并提示正确入口。
 
+**音乐生成统一规范**：`POST /v1/music/generations`（别名 `POST /v1/audio/generations`）
+是唯一的音乐生成入口，所有供应商——Flow Music、AI Studio 原生、AI Studio upstream、
+第三方 OpenAI 兼容上游——共用同一套请求字段（`prompt` / `lyrics` / `instrumental` /
+`duration` / `bpm` / `seed` / `title` / `ghostwriter` / `response_format`）与同一套响应结构
+（`data[]` + `music` 元信息），详见[音乐生成（统一规范）](docs/api/music.md)。
+
 只讲 Responses 协议的客户端（如 Codex）可以直连 `POST /v1/responses`：网关把
 `input` / `instructions` / `tools` 转成内部 Chat 请求执行，流式返回
 `response.created` / `output_text.delta` / `response.completed` 事件并带 usage。
@@ -161,8 +167,9 @@ WorkBuddy 授权支持临时网络错误重试、过期重建和重复完成幂�
   目标引擎不可用时返回它自己的真实错误（账号与 Worker 状态），不会改投无关第三方 Key
 - **按用途选入口**：视频模型发到 `/v1/chat/completions` 时先过用途闸门，能出媒体的引擎
   接单，否则直接 `400 unsupported_endpoint` 并提示改用 `/v1/videos`，不把上游的原始 400
-  透给下游；音乐模型同时支持 `/v1/chat/completions` 与 `/v1/music/generations`，Flow Music
-  的 `flowmusic-*` 会一次返回 A/B 两首
+  透给下游；音乐模型同时支持 `/v1/chat/completions` 与 `/v1/music/generations`，两条路径
+  的请求字段与响应结构按[统一规范](docs/api/music.md)对齐，Flow Music 的 `flowmusic-*`
+  会一次返回 A/B 两首
 - **就绪口径**：`/v1/models` 的 `available` 要求「至少一个可用账号的目录里有它」且
   「归属引擎能接单」；AI Studio 的 `Ready()` 还会看 WAA Worker 是否真的起得来，
   账号 ready 但工人为 0 时不再谎报可用
@@ -324,7 +331,7 @@ curl -X PATCH http://localhost:8800/admin/api/keys/1 \
 
 Gemini 官方参数审计（2026-10-07）：[参数映射与实现遗漏](docs/api/gemini.md)、[官方全部字段对照](docs/api/gemini-schema.md)、[中文参考详解](docs/api/gemini-reference.md)。完整表由保存的官方 OpenAPI 自动生成，包含请求、响应、工具、agent、沙箱和 SSE 的深层字段。新增[官方 Gemini 后端](docs/api/gemini-official.md)，启用后官方 Interactions 参数和 SSE 完整转发；网页登录态聊天的字段限制单独标注。
 
-生成接口的模式选择、参数、cURL 与响应读取示例见[视频生成](docs/api/videos.md)、[图片生成](docs/api/images.md)、[音频生成](docs/api/audio.md)。默认 native 模式中，图片和音频通过 `/v1/chat/completions` 返回媒体链接。图片尺寸是顶层 `image_size`（`512` / `1K` / `2K` / `4K`；AI Studio 要求 K 大写，Flow 大小写均可），Flow 图片画幅是顶层 `aspect_ratio`。Flow 公开图片模型只有 `gemini-3.1-flash-image` 和 `gemini-3.1-flash-lite-image`，旧的带后缀 ID 仍是别名。Omni 视频分辨率是顶层 `resolution`（`4k`，k 小写）。视频长任务走 `POST /v1/videos`，所有视频模型通用：生成方式用 `mode`（`text_to_video` / `image_to_video` / `first_last_frame`，图生需显式指定），档位用 `quality`（仅 Flow `veo-3.1`），画幅用 `aspect_ratio`，时长用 `seconds`，分辨率用 `resolution`，参考素材用 `images`（每项 `{url, role}`）。`GET /v1/models` 只列模型和用途，不返回视频参数能力；Flow / AI Studio 会预校验部分参数，第三方由上游校验。`/v1/images/generations` 对 Flow 和 AI Studio native 会转成内部生成；`/v1/audio/speech` 与 `/v1/music/generations` 走透传，由上游实现；Flow Music 模型（`flowmusic-*`）例外，由网关原生生成并一次返回两首，见[Flow Music 音乐生成](docs/api/flowmusic.md)。**视频模型不能走 `/v1/chat/completions`**（AI Studio native 除外，它能把媒体塞进 chat 响应），误发会返回 `400 unsupported_endpoint`；音乐模型可走 `/v1/chat/completions` 或 `/v1/music/generations`，Flow Music 的 `flowmusic-*` 会一次返回 A/B 两首。
+生成接口的模式选择、参数、cURL 与响应读取示例见[视频生成](docs/api/videos.md)、[图片生成](docs/api/images.md)、[音频生成](docs/api/audio.md)、[音乐生成（统一规范）](docs/api/music.md)。默认 native 模式中，图片和音频通过 `/v1/chat/completions` 返回媒体链接。图片尺寸是顶层 `image_size`（`512` / `1K` / `2K` / `4K`；AI Studio 要求 K 大写，Flow 大小写均可），Flow 图片画幅是顶层 `aspect_ratio`。Flow 公开图片模型只有 `gemini-3.1-flash-image` 和 `gemini-3.1-flash-lite-image`，旧的带后缀 ID 仍是别名。Omni 视频分辨率是顶层 `resolution`（`4k`，k 小写）。视频长任务走 `POST /v1/videos`，所有视频模型通用：生成方式用 `mode`（`text_to_video` / `image_to_video` / `first_last_frame`，图生需显式指定），档位用 `quality`（仅 Flow `veo-3.1`），画幅用 `aspect_ratio`，时长用 `seconds`，分辨率用 `resolution`，参考素材用 `images`（每项 `{url, role}`）。`GET /v1/models` 只列模型和用途，不返回视频参数能力；Flow / AI Studio 会预校验部分参数，第三方由上游校验。`/v1/images/generations` 对 Flow 和 AI Studio native 会转成内部生成；`/v1/audio/speech` 走透传，由上游实现；`/v1/music/generations`（别名 `/v1/audio/generations`）是音乐生成统一入口，所有供应商共用同一套请求字段与响应结构，Flow Music 模型（`flowmusic-*`）由网关原生生成并一次返回两首，见[音乐生成（统一规范）](docs/api/music.md)与[Flow Music 音乐生成](docs/api/flowmusic.md)。**视频模型不能走 `/v1/chat/completions`**（AI Studio native 除外，它能把媒体塞进 chat 响应），误发会返回 `400 unsupported_endpoint`；音乐模型可走 `/v1/chat/completions` 或 `/v1/music/generations`。
 端点：`POST /v1/chat/completions`（SSE 流式 + 非流式）、`GET /v1/models`、
 `GET /health`、`GET /v1/accounts`。视频使用独立长任务接口：
 `POST /v1/videos` 创建、`GET /v1/videos/{id}` 轮询、
@@ -333,7 +340,7 @@ Gemini 官方参数审计（2026-10-07）：[参数映射与实现遗漏](docs/a
 （`/v1/images|videos|audio|music|files|embeddings`）按模型路由：请求体模型命中
 custom（第三方 Key）目录时转发对应上游（native 模式即可用，如 Google
 OpenAI 兼容端的 `gemini-embedding-*` 向量模型）；未命中时回退 AI Studio
-upstream 模式透传。音乐模型（如 `lyria-3.5`）请走 `POST /v1/music/generations`。
+upstream 模式透传。音乐模型（如 `lyria-3.5`）请走 `POST /v1/music/generations`，那是所有音乐供应商共用的统一入口。
 
 ### 一键导入 CC Switch（Codex / Claude Code）
 

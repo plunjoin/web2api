@@ -43,6 +43,7 @@ export default defineConfig({
             { text: '视频生成任务', link: '/api/videos' },
             { text: '图片生成', link: '/api/images' },
             { text: '音频生成', link: '/api/audio' },
+            { text: '音乐生成（统一规范）', link: '/api/music' },
             { text: 'Flow Music 音乐生成', link: '/api/flowmusic' },
             { text: '多模态透传', link: '/api/passthrough' },
             { text: 'Gemini 参数与差距', link: '/api/gemini' },

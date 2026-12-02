@@ -23,6 +23,7 @@
 | 图片 | `POST /v1/chat/completions` | native 模式选择图片模型，返回 Markdown 媒体链接 |
 | 音频 | `POST /v1/chat/completions` | native 模式选择 TTS/音频模型，返回 Markdown 媒体链接 |
 | 图片 | `POST /v1/images/generations` | Flow / AI Studio native 会转成内部生成；也可在 upstream + passthrough 下原样转发 |
+| 音乐 | `POST /v1/music/generations` | 音乐生成统一接口（别名 `POST /v1/audio/generations`），所有供应商共用同一套请求字段与响应结构 |
 | 音频 | `POST /v1/audio/speech` | upstream + passthrough 模式，需上游支持文本转语音接口 |
 | 透传 | `POST /v1/files/*` | upstream 模式文件透传 |
 | 透传 | `POST /v1/embeddings/*` | upstream 模式 Embedding 透传 |
@@ -37,7 +38,7 @@ curl http://localhost:8800/v1/docs > openapi.json
 
 把 `openapi.json` 导入 Postman、Insomnia、Swagger UI 或其他 OpenAPI 工具即可生成交互式接口页面。文档 JSON 与服务端代码一起生成，字段和响应会随版本同步。
 
-文档内包含生成接口的参数说明、请求与响应示例和 cURL 命令。按用途阅读：[视频生成](/api/videos)、[图片生成](/api/images)、[音频生成](/api/audio)。原生模式是默认配置。`/v1/images/generations` 对 Google Flow 和 AI Studio native 可用；语音专用透传端点仍需要启用 `engine_aistudio.mode: upstream`、`passthrough: true`，参数及响应以实际配置的上游为准。`GET /v1/models` 只返回模型 ID、用途和可用状态，不返回视频参数能力；视频参数由承接的引擎或上游校验。
+文档内包含生成接口的参数说明、请求与响应示例和 cURL 命令。按用途阅读：[视频生成](/api/videos)、[图片生成](/api/images)、[音频生成](/api/audio)、[音乐生成](/api/music)。原生模式是默认配置。`/v1/images/generations` 对 Google Flow 和 AI Studio native 可用；语音专用透传端点仍需要启用 `engine_aistudio.mode: upstream`、`passthrough: true`，参数及响应以实际配置的上游为准。音乐生成统一走 `POST /v1/music/generations`（别名 `POST /v1/audio/generations`），Flow Music、AI Studio 原生、upstream 与第三方上游共用同一套请求字段与响应结构。`GET /v1/models` 只返回模型 ID、用途和可用状态，不返回视频参数能力；视频参数由承接的引擎或上游校验。
 
 ## Gemini 官方协议对照
 

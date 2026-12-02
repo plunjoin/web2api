@@ -12,13 +12,13 @@
 | `/v1/videos/*` | 未被标准视频路由占用的上游视频路径 |
 | `POST /v1/audio/speech` | 文本转语音，详见[音频生成](/api/audio) |
 | `POST /v1/audio/*` | 其他上游音频端点 |
-| `POST /v1/music/generations` | 音乐生成（Lyria 等），转发给拥有该模型的账号上游；Flow Music 模型（`flowmusic-*`）由网关原生生成，一次返回 A/B 两首，见 [Flow Music 音乐生成](/api/flowmusic) |
+| `POST /v1/music/generations` | 音乐生成（Lyria 等），**所有供应商共用同一套请求字段与响应结构**，见[音乐生成（统一规范）](/api/music)；Flow Music 模型（`flowmusic-*`）由网关原生生成，一次返回 A/B 两首，见 [Flow Music 音乐生成](/api/flowmusic) |
 | `POST /v1/files/*` | 文件上传和处理 |
 | `POST /v1/embeddings/*` | Embedding 请求 |
 
 音乐模型（Lyria 等）支持 **`/v1/chat/completions` 与 `/v1/music/generations` 双向互通**：
 - 调用 `/v1/chat/completions` 时，网关自动适配底层引擎（AI Studio `native`、Custom 的 Gemini API Key 或第三方音乐端点），将生成的音频以 `![media](data:audio/mpeg;base64,...)` 写入对话响应；
-- 调用 `POST /v1/music/generations` 时，若上游无原生音乐透传端点，网关会自动转为内部生成并提取音频返回。
+- 调用 `POST /v1/music/generations` 时，若上游无原生音乐透传端点，网关会自动转为内部生成并提取音频返回。这条路径的请求字段与响应结构是**音乐生成统一规范**，Flow Music、AI Studio 原生、upstream、第三方上游完全一致，见[音乐生成（统一规范）](/api/music)。
 视频模型为异步长任务，请走专用端点 `/v1/videos`，直接发到 `/v1/chat/completions`（非 AI Studio `native`）会返回 `400 unsupported_endpoint`。
 
 透传请求仍然使用 `Authorization: Bearer sk-...`。JSON 请求使用 `Content-Type: application/json`，二进制内容使用 `application/octet-stream`。路径和请求体字段由对应上游协议决定，使用前请确认配置中的 `mode: upstream`（按模型路由不受此限制）。

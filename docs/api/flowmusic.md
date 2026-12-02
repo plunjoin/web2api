@@ -2,6 +2,8 @@
 
 `flowmusic` 引擎把 [Flow Music](https://www.flowmusic.app)（Google Lyria 3.5 / Lyria 3 Pro）网页号接入号池。网页端每次生成都会产出 **A / B 两个版本**，网关把两首都返回（`data[0]` 是 A 版，`data[1]` 是 B 版）。
 
+> Flow Music 是**音乐生成统一规范**的基准：所有音乐生成接口（Flow Music、AI Studio 原生、AI Studio upstream、第三方 OpenAI 兼容上游）都共用同一套请求字段与响应结构。本文写的是 Flow Music 特有的部分（账号导入、一次返回 A/B 两首）；请求字段与响应结构的完整说明见[音乐生成统一规范](/api/music)。
+
 | 模型 ID | 上游 `selected_model` | 用途 |
 | --- | --- | --- |
 | `flowmusic-lyria-3.5` | `Lyria 3.5` | music（默认旗舰） |
@@ -48,6 +50,8 @@ Supabase 的 refresh_token **用一次就作废**，并且有重放检测：同�
 
 ## 生成：`POST /v1/music/generations`
 
+请求字段与响应结构是[统一规范](/api/music)，Flow Music 在此之上多两点：**一次返回 A / B 两首**，以及**支持 `bpm` / `seed` / 精确时长**。
+
 ```bash
 curl http://localhost:8800/v1/music/generations \
   -H 'Authorization: Bearer sk-xxxxxxxx' \
@@ -64,18 +68,14 @@ curl http://localhost:8800/v1/music/generations \
 
 一首歌通常要 1～3 分钟。请求会一直等到两个版本都生成好再返回，客户端超时请设到 5 分钟以上。
 
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| `model` | string | 必填，见上表 |
-| `prompt` | string | 必填。风格/声音描述（对应网页端 Sound）。也接受 `sound`、`sound_prompt`、`style`、`input`，或 `messages` 里最后一条 user 消息 |
-| `instrumental` | bool | 纯音乐。没给歌词时默认为 `true`；为 `true` 时传入的 `lyrics` 会被忽略，并在 `warnings` 里提示 |
-| `lyrics` | string | 歌词（对应网页端 Lyrics）。给了歌词且没写 `instrumental` 时按有人声处理 |
-| `duration` | number \| `"m:ss"` \| `"auto"` | 时长，同义字段：`seconds`、`duration_seconds`、`length_s`。默认 60 秒；`0` 或 `"auto"` 交给模型自己决定。超出 60～180 秒会被夹到边界，并在 `warnings` 里提示 |
-| `bpm` | int | 1～999，会以 `, 90 bpm` 的形式拼到 Sound 后面（与网页端一致） |
-| `seed` | int | 0～2^53-1，同一 seed + 同一参数可复现 |
-| `title` | string | 标题，默认 `Untitled`（上游可能自动改名） |
-| `ghostwriter` | `standard` \| `pro` | 歌词助手档位，默认 `standard`（`pro` 未实测） |
-| `response_format` | string | 默认返回 JSON。`wav` / `m4a` / `audio` / `binary` 时直接返回**第一首（A 版）**的音频二进制，响应头 `X-Flowmusic-Clip-Count` 给出本次一共生成了几首。上游不提供 mp3 |
+字段的完整说明（别名、范围、默认值）见[统一规范](/api/music)；Flow Music 特有的两点：
+
+| 字段 | 说明 |
+| --- | --- |
+| `duration` | 60–180 秒，默认 60 秒；`0` 或 `"auto"` 交给上游决定。超出范围会夹到边界并在 `warnings` 里提示 |
+| `bpm` | 1–999，会以 `, 90 bpm` 的形式拼到风格描述后面（与网页端一致） |
+| `seed` | 0–2^53-1，同一 seed + 同一参数可复现 |
+| `response_format` | 默认返回 JSON。`wav` / `m4a` / `audio` / `binary` 时直接返回**第一首（A 版）**的音频二进制，响应头 `X-Web2api-Music-Clip-Count` 给出本次一共生成了几首。上游不提供 mp3 |
 
 ### 响应（示例数据）
 
@@ -88,7 +88,7 @@ curl http://localhost:8800/v1/music/generations \
   "data": [
     {
       "index": 0,
-      "variant": "a",
+      "variant": "A",
       "clip_id": "00000000-0000-4000-8000-00000000000a",
       "operation_id": "op-example-a",
       "title": "Vinyl Rain",
@@ -104,7 +104,7 @@ curl http://localhost:8800/v1/music/generations \
     },
     {
       "index": 1,
-      "variant": "b",
+      "variant": "B",
       "clip_id": "00000000-0000-4000-8000-00000000000b",
       "operation_id": "op-example-b",
       "title": "Vinyl Rain",
@@ -117,7 +117,7 @@ curl http://localhost:8800/v1/music/generations \
     }
   ],
   "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "estimated": false},
-  "flowmusic": {
+  "music": {
     "selected_model": "Lyria 3.5",
     "sound_prompt": "short lofi piano loop, warm vinyl crackle, 90 bpm",
     "lyrics_text": "[Instrumental]\n[End - 1:30]",
@@ -131,7 +131,9 @@ curl http://localhost:8800/v1/music/generations \
 }
 ```
 
+- `data[].index` 由网关按顺序重新编号（从 0 开始），`variant` 是大写的版本标识（`A` / `B`）。
 - 音频和封面地址都是公开存储，下载**不需要**带 Authorization。`audio_url` 是 m4a（AAC），`wav_url` 是无损 WAV，`image_url` 是封面 JPEG（常见约 1408×768）。封面通常比音频晚几秒到一两分钟；等不到时 `image_url` 为空，并出现在 `warnings` 里。
+- `music` 是生成元信息（统一规范里的字段）：`selected_model` 是上游真正接单的模型，`sound_prompt` / `lyrics_text` 是实际生效的风格描述与歌词，`duration_seconds` / `bpm` / `seed` 是实际使用的参数，`a_b_test_id` 是上游的 A/B 批次 ID。
 - `warnings` 只在有提示时出现，例如时长被夹紧、上游只返回了一个版本、某个版本失败（另一首仍然返回）、首次 `tool_call_failure` 已自动重试。
 - 也可以用 `/v1/chat/completions` 调这两个模型：取最后一条 user 消息当 prompt，按纯音乐、60 秒生成，回复内容是两首的 Markdown 音频链接。
 

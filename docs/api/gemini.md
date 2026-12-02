@@ -106,6 +106,8 @@
 
 官方 `delivery: "inline"` 表示 Content.data 中的裸 base64，`delivery: "uri"` 表示 URI。网关 native 则把媒体包装为 `![media](data:...)` 或 URL，并写入聊天 content；客户端不能套用官方 steps 提取逻辑。
 
+音乐模型（Lyria 等）另有一条专门的入口：`POST /v1/music/generations`（别名 `POST /v1/audio/generations`）。它不接收官方的 `response_format` 对象，而是用**统一规范的请求字段与响应结构**（`prompt` / `lyrics` / `duration` / `bpm` / `seed` / `title` / `ghostwriter` → `data[]` + `music`），Flow Music、AI Studio 原生、upstream 与第三方上游都用同一套。字段说明见[音乐生成（统一规范）](/api/music)。官方 Lyria 的模型范围与限制见[中文参考详解](/api/gemini-reference)§4.5。
+
 ## input、媒体和标注
 
 | 官方对象 | 全部字段 / 分支 | 当前遗漏 |
