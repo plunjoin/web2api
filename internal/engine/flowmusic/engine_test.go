@@ -362,3 +362,29 @@ func TestServeMusicGenerationBinary(t *testing.T) {
 		}
 	}
 }
+
+func TestDurationValueShapes(t *testing.T) {
+	cases := []struct {
+		raw  string
+		want float64
+	}{
+		{"62.5", 62.5},
+		{"\"90\"", 90},
+		{"\"1:30\"", 90},
+		{"\"0:45.5\"", 45.5},
+		{`{"status":"complete","value":61.5}`, 61.5},
+		{`{"status":"complete","value":{"seconds":61.5}}`, 61.5},
+		{`{"status":"pending"}`, 0},
+		{"null", 0},
+		{"", 0},
+	}
+	for _, c := range cases {
+		var raw json.RawMessage
+		if c.raw != "" {
+			raw = json.RawMessage(c.raw)
+		}
+		if got := durationValue(raw); got != c.want {
+			t.Fatalf("durationValue(%s)=%v want %v", c.raw, got, c.want)
+		}
+	}
+}

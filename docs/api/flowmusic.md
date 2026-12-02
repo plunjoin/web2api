@@ -161,6 +161,7 @@ curl http://localhost:8800/v1/music/generations \
 
 已知限制：
 
-- 刷新端点、会话新建接口、`/clips/auth-user` 兄弟版本兜底、Ghostwriter Pro 都是按网页端代码实现的，尚未全部在线验证。
+- 上游并不总是返回 A/B 两个版本：tool-return 里没有 `clip_id_b` / `operation_id_b` / `a_b_test_id` 时，响应只有 `data[0]`，并在 `warnings` 里说明。网页端同样把 B 版当作可选。
+- `/clips/auth-user` 兄弟版本兜底、Ghostwriter Pro 尚未全部在线验证。刷新端点与 `POST /__api/conversation/create` 已在联调中验证。
 - 状态接口在 `complete` 之前的中间状态值以上游为准，网关只认终态。
 - 不支持 mp3 输出、音乐视频、续写、翻唱、分轨。

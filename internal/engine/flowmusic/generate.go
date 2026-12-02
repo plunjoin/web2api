@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -158,6 +160,15 @@ func (e *Engine) generateWith(ctx context.Context, acc *account, req MusicReques
 	res.ABTestID = sr.ABTestID
 
 	versions := sr.versions()
+	slog.Info("flowmusic 生成进度",
+		"selected", selected,
+		"has_operation_id", sr.OperationID != "",
+		"has_clip_id", sr.ClipID != "",
+		"has_operation_id_b", sr.OperationIDB != "",
+		"has_clip_id_b", sr.ClipIDB != "",
+		"has_a_b_test_id", sr.ABTestID != "",
+		"versions", len(versions),
+		"status", sr.Status)
 	if len(versions) == 0 {
 		return nil, started, &Error{Kind: kindUpstream, Message: "生成结果里没有 operation_id / clip_id"}
 	}
@@ -178,6 +189,7 @@ func (e *Engine) conversation(ctx context.Context, acc *account) (string, error)
 	fixed := strings.TrimSpace(acc.creds.ConversationID)
 	acc.mu.Unlock()
 	if fixed != "" {
+		slog.Info("flowmusic 会话", "source", "fixed")
 		return fixed, nil
 	}
 	var out struct {
@@ -188,11 +200,18 @@ func (e *Engine) conversation(ctx context.Context, acc *account) (string, error)
 	if err != nil {
 		var fe *Error
 		if errors.As(err, &fe) && (fe.Status == http.StatusNotFound || fe.Status == http.StatusMethodNotAllowed) {
+			slog.Info("flowmusic 会话", "source", "null-fallback", "http_status", fe.Status)
 			return "", nil
 		}
 		return "", err
 	}
-	return firstNonEmpty(out.ConversationID, out.ID), nil
+	id := firstNonEmpty(out.ConversationID, out.ID)
+	if id == "" {
+		slog.Info("flowmusic 会话", "source", "created-empty")
+		return "", nil
+	}
+	slog.Info("flowmusic 会话", "source", "created")
+	return id, nil
 }
 
 // getJSON 发请求并把 2xx 响应体解码到 out（out 为 nil 时丢弃）。
@@ -252,13 +271,14 @@ func (e *Engine) streamJob(ctx context.Context, acc *account, jobID string) (*so
 		if streamErr != nil {
 			return nil, streamErr
 		}
-		if final || result != nil {
+		// 必须等到 final 再结束：A 版的 tool-return 可能先到，B 版在随后的
+		// message 事件里才带 operation_id_b。流中途断开时带 last_id 续读。
+		if final {
 			break
 		}
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		// 没读到 final：网络断开，续读。
 	}
 	if result == nil {
 		return nil, &Error{Kind: kindUpstream, Message: "进度流结束但没有返回 operation_id"}
@@ -378,6 +398,7 @@ func (e *Engine) pollStatus(ctx context.Context, acc *account, opID string) (str
 		switch {
 		case err == nil:
 			status := strings.ToLower(strings.TrimSpace(st.Status))
+			slog.Debug("flowmusic 状态轮询", "status", status, "has_clip", st.ClipID != "", "error_type", st.ErrorType)
 			switch {
 			case status == "complete" || status == "completed" || status == "success":
 				return st.ClipID, nil
@@ -401,17 +422,18 @@ func (e *Engine) pollStatus(ctx context.Context, acc *account, opID string) (str
 
 // clipJSON /__api/clips 返回的单首歌（只取用到的字段，其余字段形态宽松解析）。
 type clipJSON struct {
-	ID        string          `json:"id"`
-	OpID      string          `json:"op_id"`
-	Title     string          `json:"title"`
-	Duration  json.RawMessage `json:"duration"`
-	Lyrics    json.RawMessage `json:"lyrics"`
-	HasVocals *bool           `json:"has_vocals"`
-	AudioURL  string          `json:"audio_url"`
-	WavURL    string          `json:"wav_url"`
-	ImageURL  string          `json:"image_url"`
-	CreatedAt string          `json:"created_at"`
-	Operation struct {
+	ID              string          `json:"id"`
+	OpID            string          `json:"op_id"`
+	Title           string          `json:"title"`
+	Duration        json.RawMessage `json:"duration"`
+	DurationSeconds json.RawMessage `json:"duration_seconds"`
+	Lyrics          json.RawMessage `json:"lyrics"`
+	HasVocals       *bool           `json:"has_vocals"`
+	AudioURL        string          `json:"audio_url"`
+	WavURL          string          `json:"wav_url"`
+	ImageURL        string          `json:"image_url"`
+	CreatedAt       string          `json:"created_at"`
+	Operation       struct {
 		ABTestID string `json:"a_b_test_id"`
 	} `json:"operation"`
 }
@@ -428,7 +450,7 @@ func buildClip(c clipJSON, v version) Clip {
 		MIMEType:    "audio/mp4",
 		WavURL:      c.WavURL,
 		ImageURL:    c.ImageURL,
-		Duration:    durationValue(c.Duration),
+		Duration:    clipDuration(c),
 		Lyrics:      lyrics,
 		Text:        lyrics,
 		HasVocals:   c.HasVocals,
@@ -437,31 +459,80 @@ func buildClip(c clipJSON, v version) Clip {
 	return out
 }
 
-// durationValue 兼容 {"status":..,"value":62.1} 与裸数字。
+func clipDuration(c clipJSON) float64 {
+	if v := durationValue(c.Duration); v > 0 {
+		return v
+	}
+	return durationValue(c.DurationSeconds)
+}
+
+// durationValue 兼容 {"status":..,"value":62.1}、裸数字、"m:ss" / "62.1" 字符串。
 func durationValue(raw json.RawMessage) float64 {
-	if len(raw) == 0 {
+	if len(raw) == 0 || string(raw) == "null" {
 		return 0
 	}
 	var f float64
 	if json.Unmarshal(raw, &f) == nil {
 		return f
 	}
-	var obj struct {
-		Value any `json:"value"`
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		return parseDurationString(s)
 	}
-	if json.Unmarshal(raw, &obj) == nil {
-		switch v := obj.Value.(type) {
-		case float64:
-			return v
-		case map[string]any:
-			for _, k := range []string{"seconds", "value", "duration"} {
-				if f, ok := v[k].(float64); ok {
+	var obj struct {
+		Value   any     `json:"value"`
+		Status  string  `json:"status"`
+		Seconds float64 `json:"seconds"`
+	}
+	if json.Unmarshal(raw, &obj) != nil {
+		return 0
+	}
+	if obj.Seconds > 0 {
+		return obj.Seconds
+	}
+	return anyDuration(obj.Value)
+}
+
+func anyDuration(v any) float64 {
+	switch t := v.(type) {
+	case float64:
+		return t
+	case string:
+		return parseDurationString(t)
+	case map[string]any:
+		for _, k := range []string{"seconds", "value", "duration"} {
+			if x, ok := t[k]; ok {
+				if f := anyDuration(x); f > 0 {
 					return f
 				}
 			}
 		}
 	}
 	return 0
+}
+
+func parseDurationString(s string) float64 {
+	s = strings.TrimSpace(s)
+	if s == "" || s == "auto" {
+		return 0
+	}
+	if f, err := strconv.ParseFloat(s, 64); err == nil {
+		return f
+	}
+	// m:ss 或 h:mm:ss
+	parts := strings.Split(s, ":")
+	if len(parts) < 2 || len(parts) > 3 {
+		return 0
+	}
+	var total float64
+	for _, p := range parts {
+		n, err := strconv.ParseFloat(p, 64)
+		if err != nil || n < 0 {
+			return 0
+		}
+		total = total*60 + n
+	}
+	return total
 }
 
 // lyricsValue 兼容 {"status":..,"value":{"id":..,"text":..}}、{"value":"..."} 与裸字符串。
@@ -503,7 +574,8 @@ func (e *Engine) fetchClips(ctx context.Context, acc *account, ids []string) (ma
 		out = decodeClips(raw.Clips)
 		missing := false
 		for _, id := range ids {
-			if out[id].AudioURL == "" {
+			c := out[id]
+			if c.AudioURL == "" || clipDuration(c) == 0 {
 				missing = true
 			}
 		}
@@ -553,7 +625,7 @@ func (e *Engine) lookupSibling(ctx context.Context, acc *account, sr *songResult
 		Clips json.RawMessage `json:"clips"`
 		Data  json.RawMessage `json:"data"`
 	}
-	if err := e.getJSON(ctx, acc, http.MethodGet, "/__api/clips/auth-user?limit=20", nil, &raw); err != nil {
+	if err := e.getJSON(ctx, acc, http.MethodGet, "/__api/clips/auth-user?limit=20&filter=generations", nil, &raw); err != nil {
 		return nil
 	}
 	list := decodeClips(raw.Clips)
