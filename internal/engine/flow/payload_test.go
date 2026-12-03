@@ -1,6 +1,9 @@
 package flow
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // TestImageAspectRatioFromCatalog 确认目录里的图片模型（存的是上游枚举名）
 // 都能映射成上游枚举值。
@@ -58,5 +61,94 @@ func TestImageAspectRatioShortForms(t *testing.T) {
 func TestImageAspectRatioRejectsUnknown(t *testing.T) {
 	if _, err := imageAspectRatio("21:9"); err == nil {
 		t.Fatal("imageAspectRatio(\"21:9\") 应当报错")
+	}
+}
+
+func TestVideoResolutionDefaultAnd720pLeftNull(t *testing.T) {
+	if got := videoResolution(""); got != nil {
+		t.Fatalf("空分辨率应返回 nil, got %v", *got)
+	}
+	if got := videoResolution("720p"); got != nil {
+		t.Fatalf("720p 应返回 nil, got %v", *got)
+	}
+	if got := videoResolution("720P"); got != nil {
+		t.Fatalf("720P 应返回 nil, got %v", *got)
+	}
+	if got := videoResolution(" 720p "); got != nil {
+		t.Fatalf("带空白的 720p 应返回 nil, got %v", *got)
+	}
+	if got := videoResolution("360p"); got == nil || *got != resolution360p {
+		t.Fatalf("360p = %v, want %d", got, resolution360p)
+	}
+	if got := videoResolution("1080p"); got == nil || *got != resolution1080p {
+		t.Fatalf("1080p = %v, want %d", got, resolution1080p)
+	}
+	if got := videoResolution("4k"); got == nil || *got != resolution4K {
+		t.Fatalf("4k = %v, want %d", got, resolution4K)
+	}
+	if got := videoResolution("unknown"); got != nil {
+		t.Fatalf("未知分辨率应返回 nil, got %v", *got)
+	}
+}
+
+func TestVideoTextRequestMetadataIsUpperUUIDAnd720pNull(t *testing.T) {
+	const numericSID = "-7123456789012345678"
+	request := videoTextRequest("a red apple on a table", "veo_3_1_t2v_lite_4s", aspectVideoLandscape, videoResolution("720p"))
+	if len(request) != 8 {
+		t.Fatalf("YhhmEf request 长度 = %d, want 8", len(request))
+	}
+	if request[1] != "veo_3_1_t2v_lite_4s" {
+		t.Fatalf("model key = %v, want veo_3_1_t2v_lite_4s", request[1])
+	}
+	if request[7] != nil {
+		t.Fatalf("720p 时 request[7] 应为 nil, got %#v", request[7])
+	}
+	meta, ok := request[4].([]any)
+	if !ok || len(meta) < 6 {
+		t.Fatalf("metadata 槽形态不对: %#v", request[4])
+	}
+	sessionID, _ := meta[4].(string)
+	requestID, _ := meta[5].(string)
+	if sessionID == numericSID {
+		t.Fatal("metadata 槽位 4 不能使用数字 f.sid")
+	}
+	if metadataSessionKind(sessionID) != "uuid" {
+		t.Fatalf("metadata 槽位 4 种类 = %q (%q), want uuid", metadataSessionKind(sessionID), sessionID)
+	}
+	if sessionID != strings.ToUpper(sessionID) || !uuidPattern.MatchString(sessionID) {
+		t.Fatalf("metadata 槽位 4 应是大写 UUID, got %q", sessionID)
+	}
+	if metadataSessionKind(requestID) != "uuid" {
+		t.Fatalf("metadata 槽位 5 种类 = %q (%q), want uuid", metadataSessionKind(requestID), requestID)
+	}
+	if sessionID == requestID {
+		t.Fatal("metadata 会话 UUID 不应与请求 UUID 相同")
+	}
+}
+
+func TestVideoTextRequestOmittedResolutionIsNull(t *testing.T) {
+	request := videoTextRequest("prompt", "veo_3_1_t2v_lite", aspectVideoLandscape, videoResolution(""))
+	if request[7] != nil {
+		t.Fatalf("省略分辨率时 request[7] 应为 nil, got %#v", request[7])
+	}
+}
+
+func TestVideoTextRequest1080pWritesEnum(t *testing.T) {
+	request := videoTextRequest("prompt", "veo_3_1_t2v_lite_4s", aspectVideoLandscape, videoResolution("1080p"))
+	got, ok := request[7].(*int)
+	if !ok || got == nil || *got != resolution1080p {
+		t.Fatalf("1080p 时 request[7] = %#v, want *%d", request[7], resolution1080p)
+	}
+}
+
+func TestMetadataSessionKind(t *testing.T) {
+	if got := metadataSessionKind("A1B2C3D4-E5F6-4789-AB12-34567890ABCD"); got != "uuid" {
+		t.Fatalf("UUID 种类 = %q, want uuid", got)
+	}
+	if got := metadataSessionKind("-7123456789012345678"); got != "numeric" {
+		t.Fatalf("数字 f.sid 种类 = %q, want numeric", got)
+	}
+	if got := metadataSessionKind(""); got != "empty" {
+		t.Fatalf("空值种类 = %q, want empty", got)
 	}
 }

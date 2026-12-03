@@ -8,16 +8,33 @@ import (
 )
 
 func TestParseVideoOperationID(t *testing.T) {
+	const (
+		op1   = "11111111-1111-4111-8111-111111111111"
+		op2   = "22222222-2222-4222-8222-222222222222"
+		op3   = "33333333-3333-4333-8333-333333333333"
+		media = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+		proj  = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee1"
+	)
 	cases := []struct {
 		name    string
 		payload string
 		want    string
 	}{
-		{name: "shallow records", payload: `[["op-123","project-1","media-1"],["op-456"]]`, want: "op-123"},
+		{name: "shallow records", payload: `[["11111111-1111-4111-8111-111111111111","project-1","aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"],["op-456"]]`, want: op1},
 		// omni 的提交响应把记录多包一层，只看最浅一层会报「没有 operation ID」。
-		{name: "extra wrapped record", payload: `[[["op-789","project-2","media-2"]]]`, want: "op-789"},
-		{name: "wrapped in object slot", payload: `{"result":[[null,[["op-321","project-3"]]]]}`, want: "op-321"},
+		{name: "extra wrapped record", payload: `[[["22222222-2222-4222-8222-222222222222","project-2","aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"]]]`, want: op2},
+		{name: "wrapped in object slot", payload: `{"result":[[null,[["33333333-3333-4333-8333-333333333333","project-3","aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"]]]]}`, want: op3},
 		{name: "no record", payload: `[null,{"status":"ok"}]`, want: ""},
+		// 2026-12-03 隔离环境 8s lite 实测：提交已成功（HTTP 202），但解析把
+		// 提示词标题 "Red apple on wooden table" 当成了 operation ID。
+		// 上游原文未落盘，这里按当时网关存下的标题与任务记录形状复现：
+		// 标题数组出现在真正的 [uuid, projectID, mediaUUID] 之前。
+		{
+			name:    "title must not be used as operation id",
+			payload: `[["Red apple on wooden table","en",["a red apple on a wooden table"]],["11111111-1111-4111-8111-111111111111","aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee1","aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",null,"MEDIA_GENERATION_STATUS_ACTIVE"]]`,
+			want:    op1,
+		},
+		{name: "title only is not an operation", payload: `[["Red apple on wooden table","en",["a red apple on a wooden table"]]]`, want: ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

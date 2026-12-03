@@ -100,8 +100,12 @@ func promptMessage(prompt string) []any {
 }
 
 // generationMetadata 构造视频请求里的 metadata 槽。
-func generationMetadata(sessionID, requestID string) []any {
-	return []any{nil, nil, nil, nil, sessionID, requestID}
+//
+// 槽位 4 必须是一个新的大写 UUID，不能填项目页解析出的数字 f.sid（FdrFJe）。
+// 数字会话 ID 只出现在 batchexecute URL 的 f.sid 参数上；协议体用独立的
+// 请求会话 ID。两边用同一个数字 ID 时，上游可能收下请求后返回空负载。
+func generationMetadata() []any {
+	return []any{nil, nil, nil, nil, upperUUID(), upperUUID()}
 }
 
 // mediaReference 构造媒体引用槽。
@@ -154,68 +158,74 @@ func videoArgument(request []any, projectID, recaptchaToken string) []any {
 }
 
 // videoTextRequest 构造文生视频（YhhmEf）的 request。
-func videoTextRequest(prompt, modelKey string, aspectRatio int, sessionID string, resolution *int) []any {
+func videoTextRequest(prompt, modelKey string, aspectRatio int, resolution *int) []any {
 	request := make([]any, 8)
-	request[0] = promptMessage(prompt)                      // 0 提示词
-	request[1] = modelKey                                   // 1 模型键
-	request[2] = aspectRatio                                // 2 宽高比枚举
-	request[3] = nil                                        // 3 未用
-	request[4] = generationMetadata(sessionID, upperUUID()) // 4 metadata
-	request[5] = nil                                        // 5 未用
-	request[6] = nil                                        // 6 output spec
-	request[7] = resolution                                 // 7 分辨率
+	request[0] = promptMessage(prompt) // 0 提示词
+	request[1] = modelKey              // 1 模型键
+	request[2] = aspectRatio           // 2 宽高比枚举
+	request[3] = nil                   // 3 未用
+	request[4] = generationMetadata()  // 4 metadata（独立 UUID 会话）
+	request[5] = nil                   // 5 未用
+	request[6] = nil                   // 6 output spec
+	if resolution != nil {
+		request[7] = resolution // 7 分辨率；默认/720p 保持无类型 nil
+	}
 	return request
 }
 
 // videoReferencesRequest 构造参考图视频（MZZa6b）的 request。
-func videoReferencesRequest(prompt, modelKey string, aspectRatio int, sessionID string, mediaIDs []string, resolution *int) []any {
+func videoReferencesRequest(prompt, modelKey string, aspectRatio int, mediaIDs []string, resolution *int) []any {
 	refs := make([]any, 0, len(mediaIDs))
 	for _, mediaID := range mediaIDs {
 		refs = append(refs, mediaReference(mediaID))
 	}
 	request := make([]any, 12)
-	request[0] = promptMessage(prompt)                      // 0
-	request[1] = refs                                       // 1 参考图列表
-	request[2] = modelKey                                   // 2
-	request[3] = aspectRatio                                // 3
-	request[4] = nil                                        // 4
-	request[5] = generationMetadata(sessionID, upperUUID()) // 5 metadata
-	request[6] = nil                                        // 6
-	request[7] = nil                                        // 7
-	request[8] = nil                                        // 8 output spec
-	request[9] = nil                                        // 9
-	request[10] = nil                                       // 10
-	request[11] = resolution                                // 11 分辨率
+	request[0] = promptMessage(prompt) // 0
+	request[1] = refs                  // 1 参考图列表
+	request[2] = modelKey              // 2
+	request[3] = aspectRatio           // 3
+	request[4] = nil                   // 4
+	request[5] = generationMetadata()  // 5 metadata（独立 UUID 会话）
+	request[6] = nil                   // 6
+	request[7] = nil                   // 7
+	request[8] = nil                   // 8 output spec
+	request[9] = nil                   // 9
+	request[10] = nil                  // 10
+	if resolution != nil {
+		request[11] = resolution // 11 分辨率；默认/720p 保持无类型 nil
+	}
 	return request
 }
 
 // videoStartEndRequest 构造首尾帧视频（nprQif）的 request。
-func videoStartEndRequest(prompt, modelKey string, aspectRatio int, sessionID, startMediaID, endMediaID string) []any {
+func videoStartEndRequest(prompt, modelKey string, aspectRatio int, startMediaID, endMediaID string) []any {
 	request := make([]any, 9)
-	request[0] = promptMessage(prompt)                      // 0
-	request[1] = modelKey                                   // 1
-	request[2] = aspectRatio                                // 2
-	request[3] = nil                                        // 3
-	request[4] = mediaReference(startMediaID)               // 4 首帧
-	request[5] = mediaReference(endMediaID)                 // 5 尾帧
-	request[6] = generationMetadata(sessionID, upperUUID()) // 6 metadata
-	request[7] = nil                                        // 7
-	request[8] = nil                                        // 8 output spec
+	request[0] = promptMessage(prompt)        // 0
+	request[1] = modelKey                     // 1
+	request[2] = aspectRatio                  // 2
+	request[3] = nil                          // 3
+	request[4] = mediaReference(startMediaID) // 4 首帧
+	request[5] = mediaReference(endMediaID)   // 5 尾帧
+	request[6] = generationMetadata()         // 6 metadata（独立 UUID 会话）
+	request[7] = nil                          // 7
+	request[8] = nil                          // 8 output spec
 	return request
 }
 
 // videoStartRequest 构造首帧视频（eb1hJf）的 request。
-func videoStartRequest(prompt, modelKey string, aspectRatio int, sessionID, startMediaID string, resolution *int) []any {
+func videoStartRequest(prompt, modelKey string, aspectRatio int, startMediaID string, resolution *int) []any {
 	request := make([]any, 9)
-	request[0] = promptMessage(prompt)                      // 0
-	request[1] = modelKey                                   // 1
-	request[2] = aspectRatio                                // 2
-	request[3] = nil                                        // 3
-	request[4] = mediaReference(startMediaID)               // 4 首帧
-	request[5] = generationMetadata(sessionID, upperUUID()) // 5 metadata
-	request[6] = nil                                        // 6
-	request[7] = nil                                        // 7
-	request[8] = resolution                                 // 8 分辨率
+	request[0] = promptMessage(prompt)        // 0
+	request[1] = modelKey                     // 1
+	request[2] = aspectRatio                  // 2
+	request[3] = nil                          // 3
+	request[4] = mediaReference(startMediaID) // 4 首帧
+	request[5] = generationMetadata()         // 5 metadata（独立 UUID 会话）
+	request[6] = nil                          // 6
+	request[7] = nil                          // 7
+	if resolution != nil {
+		request[8] = resolution // 8 分辨率；默认/720p 保持无类型 nil
+	}
 	return request
 }
 
@@ -292,14 +302,17 @@ func imageAspectRatio(aspect string) (int, error) {
 	return 0, fmt.Errorf("不支持的图片宽高比: %s", aspect)
 }
 
-// videoResolution 把用户输入的分辨率映射成上游枚举；空表示不指定。
+// videoResolution 把用户输入的分辨率映射成上游枚举。
+//
+// 空值和 720p（文生视频的默认档）都返回 nil：YhhmEf 的 request[7] 应留空，
+// 与上游实际发出的文生视频请求一致。1080p / 4k 仍写入枚举，但当前没有
+// 后续 p0UkFb 放大步骤，不保证真正输出该分辨率。
 func videoResolution(resolution string) *int {
 	switch strings.ToLower(strings.TrimSpace(resolution)) {
+	case "", "720p":
+		return nil
 	case "360p":
 		value := resolution360p
-		return &value
-	case "720p":
-		value := resolution720p
 		return &value
 	case "1080p":
 		value := resolution1080p
@@ -309,4 +322,17 @@ func videoResolution(resolution string) *int {
 		return &value
 	}
 	return nil
+}
+
+// metadataSessionKind 判断 metadata 槽位 4 是大写 UUID 还是数字 f.sid。
+// 只返回种类，不返回原始值，避免把会话标识写进日志。
+func metadataSessionKind(sessionID string) string {
+	sessionID = strings.TrimSpace(sessionID)
+	if sessionID == "" {
+		return "empty"
+	}
+	if uuidPattern.MatchString(sessionID) {
+		return "uuid"
+	}
+	return "numeric"
 }
