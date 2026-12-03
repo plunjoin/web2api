@@ -207,7 +207,7 @@ func addVideoAPIDocs(paths, schemas map[string]any) {
 		"quality":      "生成档位：lite、fast、quality，仅 Flow veo-3.1 使用；其他引擎忽略。",
 		"seconds":      "时长（秒），整数或整数文本，如 8 或 \"8\"，也接受 \"8s\"。省略时沿用模型默认时长。",
 		"aspect_ratio": "画幅。Flow 支持 16:9 / 9:16 / 1:1（含 landscape / portrait / square）；AI Studio 常见 16:9、9:16；MiniMax 另支持 4:3、3:4、21:9；第三方原样发送。省略时沿用模型默认画幅。",
-		"resolution":   "首选分辨率。Flow / AI Studio：360p、720p、1080p、4k（k 小写）；MiniMax：768P、1080P、2K、4K，也接受宽x高并按高度换算档位；第三方原样发送。取值取决于模型和上游。",
+		"resolution":   "首选分辨率。Flow / AI Studio：360p、720p、1080p、4k（k 小写）。Flow 文生视频在省略或指定 720p 时不向提交请求写入分辨率槽，沿用上游默认（约 720p）；1080p / 4k 仍会写入枚举，但当前没有单独的放大步骤，不保证真正输出该分辨率。MiniMax：768P、1080P、2K、4K，也接受宽x高并按高度换算档位；第三方原样发送。取值取决于模型和上游。",
 		"n":            "结果数量，默认 1；多数上游只接受 1。",
 		"images":       "参考素材，每项 {url, role}。role 取 first_frame、last_frame、reference，省略视为 reference。Flow 主要按数组顺序，AI Studio 只把 data URI 首帧用于图生，第三方 / MiniMax 按顺序发送。",
 	}
