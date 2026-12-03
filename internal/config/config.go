@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+	"time"
 )
 
 // Config 顶层配置。
@@ -123,6 +124,13 @@ type WorkBuddyAccountConf struct {
 	Proxy        string `yaml:"proxy"`
 }
 
+// DefaultFlowIdleRefreshSeconds 是 Flow / Flow Music 空闲续期的默认间隔（25 分钟）。
+// 落在 20–30 分钟范围内：既避免账号闲置几小时后登录态作废，又不至于过于频繁访问上游。
+const DefaultFlowIdleRefreshSeconds = 1500
+
+// MinFlowIdleRefreshSeconds 是生产环境空闲续期间隔的下限（1 分钟）。
+const MinFlowIdleRefreshSeconds = 60
+
 // FlowConfig Google Flow 原生引擎（flow.google.com 图片 / 视频生成）。
 //
 // 每次生成都要先拿一个 reCAPTCHA token，打码靠本机的 Chrome / Edge：
@@ -140,6 +148,10 @@ type FlowConfig struct {
 	Headless *bool `yaml:"headless"`
 	// WarmupSeconds 打码页面的预热等待秒数（留空用默认值 4）。
 	WarmupSeconds *float64 `yaml:"warmup_seconds"`
+	// RefreshSeconds 空闲时访问项目页、续期 Cookie 并写回的间隔秒数。
+	// 默认 1500（25 分钟）。0 或未配置表示使用默认值。由服务启动后的进程内循环执行，
+	// 不依赖生成请求，也不走管理台「立即检查」。
+	RefreshSeconds int `yaml:"refresh_seconds"`
 }
 
 // On 引擎是否启用：未配置时默认开启，显式 false 才关闭。
@@ -167,6 +179,10 @@ type FlowMusicConfig struct {
 	// ImageWaitSeconds 音频就绪后再等待封面 image_url 的秒数，默认 90。
 	// 超时仍返回音频，并在 warnings 里说明封面未就绪。
 	ImageWaitSeconds int `yaml:"image_wait_seconds"`
+	// RefreshSeconds 空闲时刷新 Supabase 会话并写回轮换后 token 的间隔秒数。
+	// 默认 1500（25 分钟）。0 或未配置表示使用默认值。access_token 仍充足时不会
+	// 额外轮换 refresh_token。由服务启动后的进程内循环执行，不依赖生成请求。
+	RefreshSeconds int `yaml:"refresh_seconds"`
 }
 
 // On 引擎是否启用：未配置时默认开启，显式 false 才关闭。
@@ -186,6 +202,23 @@ func (c FlowConfig) Warmup() float64 {
 		return 4
 	}
 	return *c.WarmupSeconds
+}
+
+// RefreshInterval 返回空闲 Cookie 续期间隔。未配置时用默认 25 分钟。
+func (c FlowConfig) RefreshInterval() time.Duration {
+	return flowIdleRefreshInterval(c.RefreshSeconds)
+}
+
+// RefreshInterval 返回空闲会话续期间隔。未配置时用默认 25 分钟。
+func (c FlowMusicConfig) RefreshInterval() time.Duration {
+	return flowIdleRefreshInterval(c.RefreshSeconds)
+}
+
+func flowIdleRefreshInterval(seconds int) time.Duration {
+	if seconds <= 0 {
+		seconds = DefaultFlowIdleRefreshSeconds
+	}
+	return time.Duration(seconds) * time.Second
 }
 
 // TeleAgentConfig 中国电信天翼 AI「星辰超级智能体」引擎。
@@ -361,8 +394,9 @@ func Default() *Config {
 			// 旧版写死 www.codebuddy.ai 会把新号打到已废弃的端点上。
 			WorkBuddy: WorkBuddyConfig{Enabled: true},
 			// Enabled 留空：缺省开启。旧配置没有 flow 段时也能在管理台加号。
-			Flow:   FlowConfig{},
-			Custom: CustomConfig{Enabled: true},
+			Flow:      FlowConfig{RefreshSeconds: DefaultFlowIdleRefreshSeconds},
+			FlowMusic: FlowMusicConfig{RefreshSeconds: DefaultFlowIdleRefreshSeconds},
+			Custom:    CustomConfig{Enabled: true},
 		},
 		GeminiWeb: EngineAConfig{
 			Enabled:        true,
@@ -469,6 +503,12 @@ func applyEnv(cfg *Config) {
 	}
 	if cfg.GeminiWeb.RefreshSeconds == 0 {
 		cfg.GeminiWeb.RefreshSeconds = 600
+	}
+	if cfg.Engines.Flow.RefreshSeconds == 0 {
+		cfg.Engines.Flow.RefreshSeconds = DefaultFlowIdleRefreshSeconds
+	}
+	if cfg.Engines.FlowMusic.RefreshSeconds == 0 {
+		cfg.Engines.FlowMusic.RefreshSeconds = DefaultFlowIdleRefreshSeconds
 	}
 	if cfg.GeminiWeb.TimeoutSeconds == 0 {
 		cfg.GeminiWeb.TimeoutSeconds = 300

@@ -94,10 +94,18 @@ func (m *Manager) GeminiAPIConfig() config.GeminiAPIConfig { return m.cfg.Gemini
 
 func (m *Manager) Close() {
 	for _, name := range m.engineOrder {
-		if eng, ok := m.engines[name]; ok {
-			if closer, ok := eng.(interface{ Close() }); ok {
-				closer.Close()
-			}
+		eng, ok := m.engines[name]
+		if !ok || eng == nil {
+			continue
+		}
+		// Close() error（如 Flow）与无返回值 Close() 都要走到，否则空闲续期
+		// 循环和浏览器进程在停机时不会退出。
+		if closer, ok := eng.(interface{ Close() error }); ok {
+			_ = closer.Close()
+			continue
+		}
+		if closer, ok := eng.(interface{ Close() }); ok {
+			closer.Close()
 		}
 	}
 }
@@ -276,10 +284,21 @@ func (m *Manager) Init(ctx context.Context) error {
 	m.ReloadRoutingOrder()
 	m.ReloadAffinity()
 	m.ReloadRoutingGroupModes()
+	m.startIdleRefresh()
 	if len(errs) > 0 {
 		return errors.New(strings.Join(errs, "; "))
 	}
 	return nil
+}
+
+// startIdleRefresh 启动 Flow / Flow Music 的进程内空闲续期循环。
+func (m *Manager) startIdleRefresh() {
+	if eng, ok := m.engines["flow"].(*flow.Engine); ok && eng != nil {
+		eng.StartAutoRefresh()
+	}
+	if eng, ok := m.engines["flowmusic"].(*flowmusic.Engine); ok && eng != nil {
+		eng.StartAutoRefresh()
+	}
 }
 
 // bootstrapAccounts 启动装配：存储 → 号池（含 config 静态账号迁移、auth 目录反向导入）。

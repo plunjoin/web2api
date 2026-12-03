@@ -31,9 +31,11 @@ OpenAI 兼容 API。路由只有一条原则——**谁声明谁接**：模型�
     accessToken，OpenAI 协议透传）。额度按套餐/赠送/总计三窗口从上游实时读取，
     只有「总计」用尽才停号；路由优先花掉积分最快作废的账号，遇额度用尽 / 风控 /
     token 失效自动换号，全部不可用时该模型自然落到其它声明同名模型的引擎
+- **Flow（flow）**：`flow.google.com` 图片 / 视频生成。空闲账号默认每 25 分钟访问项目页续期 Cookie 并写回（`engines.flow.refresh_seconds`，可改为 20–30 分钟）；失败只记状态，不要用管理台「立即检查」代替续期。
 - **Flow Music（flowmusic）**：www.flowmusic.app 网页号（Lyria 3.5 / Lyria 3 Pro），
   `POST /v1/music/generations` 原生生成歌曲，**每次返回 A/B 两个版本**；支持纯音乐/歌词、
   时长、BPM、seed。导入 `sb-sb-auth-token` Cookie 或 refresh_token，轮换后的 token 自动写回。
+  空闲账号默认每 25 分钟续期会话（`engines.flowmusic.refresh_seconds`）；access_token 仍充足时不会额外轮换。
   anon apikey 需自行从浏览器请求头抓取（不入库到仓库），详见
   [Flow Music 音乐生成](docs/api/flowmusic.md)
 - **第三方 Key（custom）**：管理台填 OpenAI 兼容的 Base URL + API Key

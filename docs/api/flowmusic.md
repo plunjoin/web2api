@@ -35,6 +35,7 @@ engines:
     proxy: ""          # 访问 flowmusic.app 需要代理时填，账号级 proxy 优先
     anon_key: ""       # 从 sb.flowmusic.app 请求头 apikey 抓取；不要提交到仓库
     timeout_seconds: 300
+    refresh_seconds: 1500  # 空闲续期间隔，默认 25 分钟；0 表示使用默认值
 ```
 
 两处都没填时，access token 一过期（约 1 小时）就无法续期，账号状态会报「缺少 Supabase anon key」并停止接单。
@@ -45,6 +46,7 @@ Supabase 的 refresh_token **用一次就作废**，并且有重放检测：同�
 
 - 导入后，**不要**在原浏览器里退出登录，也**不要**继续用那个浏览器会话（它会拿已经作废的旧 token 刷新，把会话一起吊销）。最好用单独的浏览器 Profile 登录一次，导出后关掉。
 - 网关对每个账号的刷新是单飞的，轮换后的新 token 在释放锁之前先写回数据库，重启后能接着用。
+- 服务启动后会按 `engines.flowmusic.refresh_seconds`（默认 1500 秒 / 25 分钟）在进程内给空闲账号续期，不依赖生成请求；access_token 仍充足时不会额外轮换。不要用管理台「立即检查」代替这次续期。
 - 刷新被拒（400/401/403）时账号状态显示「需要重新导入」，此时重新粘一次 Cookie 即可。
 - 同一份会话不要同时导入到两个网关实例。
 

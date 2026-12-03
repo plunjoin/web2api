@@ -23,9 +23,16 @@ import (
 
 // Engine 是 Flow 号池。
 type Engine struct {
-	name  string
-	proxy string
-	st    *store.Store
+	name    string
+	proxy   string
+	st      *store.Store
+	refresh time.Duration
+
+	refreshMu     sync.Mutex
+	refreshCancel context.CancelFunc
+
+	// bootstrapFn 测试可注入项目页引导；生产为 nil，走账号的 client.Bootstrap。
+	bootstrapFn func(ctx context.Context, account *flowAccount, projectID string, cookies []Cookie) (Bootstrap, error)
 
 	mu       sync.RWMutex
 	accounts []*flowAccount
@@ -89,6 +96,7 @@ func New(cfg config.FlowConfig, st *store.Store) *Engine {
 		name:            "flow",
 		proxy:           strings.TrimSpace(cfg.Proxy),
 		st:              st,
+		refresh:         cfg.RefreshInterval(),
 		ids:             map[string]int{},
 		policies:        map[string]engine.AccountPolicy{},
 		inflight:        map[string]*taskInflight{},
@@ -490,8 +498,9 @@ func (e *Engine) Status() map[string]any {
 	}
 }
 
-// Close 关闭引擎（释放浏览器进程）。
+// Close 停止空闲续期循环并释放浏览器进程。
 func (e *Engine) Close() error {
+	e.StopAutoRefresh()
 	if provider, ok := e.captcha.(*BrowserCaptchaProvider); ok {
 		return provider.Close()
 	}
