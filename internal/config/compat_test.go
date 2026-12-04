@@ -1,7 +1,10 @@
 package config
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -112,5 +115,35 @@ func TestFlowEnabledDefault(t *testing.T) {
 	}
 	if off.Engines.Flow.On() {
 		t.Fatal("显式 enabled: false 时应关闭")
+	}
+}
+
+func TestFlowIdleRefreshDefault(t *testing.T) {
+	if Default().Engines.Flow.RefreshSeconds != DefaultFlowIdleRefreshSeconds {
+		t.Fatalf("Default Flow refresh = %d, want %d", Default().Engines.Flow.RefreshSeconds, DefaultFlowIdleRefreshSeconds)
+	}
+	if Default().Engines.FlowMusic.RefreshSeconds != DefaultFlowIdleRefreshSeconds {
+		t.Fatalf("Default Flow Music refresh = %d, want %d", Default().Engines.FlowMusic.RefreshSeconds, DefaultFlowIdleRefreshSeconds)
+	}
+	if (FlowConfig{}).RefreshInterval() != 25*time.Minute {
+		t.Fatalf("empty FlowConfig interval = %s, want 25m", (FlowConfig{}).RefreshInterval())
+	}
+	if (FlowMusicConfig{RefreshSeconds: 1800}).RefreshInterval() != 30*time.Minute {
+		t.Fatalf("custom Flow Music interval = %s, want 30m", (FlowMusicConfig{RefreshSeconds: 1800}).RefreshInterval())
+	}
+	path := filepath.Join(t.TempDir(), "cfg.yaml")
+	raw := "engines:\n  flow:\n    enabled: true\n  flowmusic:\n    enabled: true\n    refresh_seconds: 1200\n"
+	if err := os.WriteFile(path, []byte(raw), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Engines.Flow.RefreshSeconds != DefaultFlowIdleRefreshSeconds {
+		t.Fatalf("Load() missing key = %d, want default %d", cfg.Engines.Flow.RefreshSeconds, DefaultFlowIdleRefreshSeconds)
+	}
+	if cfg.Engines.FlowMusic.RefreshSeconds != 1200 {
+		t.Fatalf("Load() custom key = %d, want 1200", cfg.Engines.FlowMusic.RefreshSeconds)
 	}
 }

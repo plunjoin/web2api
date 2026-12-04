@@ -75,7 +75,11 @@ type Engine struct {
 	authURL string
 	anonKey string
 	timeout time.Duration
+	refresh time.Duration
 	st      credentialWriter
+
+	refreshMu     sync.Mutex
+	refreshCancel context.CancelFunc
 
 	// pollInterval 状态轮询间隔（测试可调小）。
 	pollInterval time.Duration
@@ -113,6 +117,7 @@ func New(cfg config.FlowMusicConfig, st *store.Store) *Engine {
 		pollInterval:    3 * time.Second,
 		imageWait:       defaultImageWait,
 		publicAssetBase: publicAssetBaseDefault,
+		refresh:         cfg.RefreshInterval(),
 		ids:             map[string]int{},
 		clients:         map[string]*http.Client{},
 	}
@@ -573,4 +578,6 @@ func (e *Engine) ServePassthrough(ctx context.Context, method, path string, body
 }
 
 // Close 无后台协程。
-func (e *Engine) Close() {}
+func (e *Engine) Close() {
+	e.StopAutoRefresh()
+}

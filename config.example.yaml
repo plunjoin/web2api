@@ -156,6 +156,7 @@ engines:
     browser_path: ""               # 留空自动探测本机 Chrome / Edge
     headless: true
     warmup_seconds: 4              # 打码页面预热时长
+    refresh_seconds: 1500          # 空闲时访问项目页续期 Cookie 的间隔，默认 25 分钟（20–30 分钟均可）
 
   # Flow Music（www.flowmusic.app，Lyria 3.5 / Lyria 3 Pro 音乐生成，每次返回 A/B 两首）
   # 账号在管理台导入 sb-sb-auth-token Cookie / 会话 JSON / refresh_token。
@@ -167,6 +168,7 @@ engines:
     anon_key: ""
     timeout_seconds: 300           # 单次生成总超时（两个版本都完成）
     image_wait_seconds: 90         # 音频就绪后再等封面 image_url 的秒数；超时仍返回音频
+    refresh_seconds: 1500          # 空闲时刷新 Supabase 会话的间隔，默认 25 分钟；token 仍充足时不会额外轮换
 
   # 第三方 OpenAI（Base URL + API Key）
   custom:

@@ -2,6 +2,9 @@
 // flow.google.com with the stored session, then writes refreshed cookies
 // back only if the project page still shows a login email.
 //
+// This is a manual CLI. Production keep-alive is the in-process ticker
+// started with the service (engines.flow.refresh_seconds, default 25m).
+//
 // It never prints cookie values, tokens, or emails.
 package main
 
