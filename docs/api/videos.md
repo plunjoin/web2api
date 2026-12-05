@@ -182,6 +182,33 @@ Flow 公开目录只列出三个视频家族模型：
 
 AI Studio 使用实时目录中的 Veo 模型 ID。支持文生视频，以及用 `data:image/...;base64,...` 首帧的图生视频；不接受 HTTP(S) 首帧，也不支持首尾帧。分辨率优先读 `resolution`，为空时才回退到 `size`，两者都没有时默认 `720p`。省略时长时由 AI Studio 一侧使用默认值。
 
+## Gemini Interactions（官方 API）
+
+配置 `gemini_api`（`api_key` 或 `access_token`）后，`gemini-omni-1.2-flash` 与兼容别名 `gemini-omni-1.1-flash` 会通过官方 Gemini Interactions API（`POST /v1beta/interactions`）生成视频；1.1 的请求自 2026-12-03 起由 Google 自动转到 1.2。这个引擎不占账号池，也不需要浏览器或打码。
+
+```bash
+curl http://localhost:8800/v1/videos \
+  -H 'Authorization: Bearer sk-xxxxxxxx' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "model": "gemini-omni-1.2-flash",
+    "prompt": "A marble rolling on a chain-reaction track, continuous smooth shot.",
+    "mode": "text_to_video",
+    "seconds": 8,
+    "aspect_ratio": "16:9",
+    "resolution": "720p"
+  }'
+```
+
+支持：
+
+- `mode`: `text_to_video`、`image_to_video`（1 张首帧或首尾帧插值）、`extend`（需提供 `video` 源 URL 或 data URI）
+- `images`: `first_frame` / `last_frame` / `reference`，http(s) URL 或 `data:image/...;base64,...`
+- `aspect_ratio`: `16:9`、`9:16`；`resolution`: `360p` / `720p` / `1080p` / `4k`；`seconds`: 3–15 秒（首尾帧插值与续写为 3–10 秒）
+- 原生带音频；`negative_prompt`、`seed`、`audio` 参数官方不支持，会被忽略
+
+网关以 `background=true` 提交并用 `GET /v1beta/interactions/{id}` 轮询；内嵌 MP4 在首次轮询时落盘到 `data/gemini_interactions_videos/`，`GET /v1/videos/{id}/content` 返回缓存的视频。大视频可能改由 URI 交付，下载时由网关代理获取。
+
 ## 声明第三方视频模型
 
 第三方供应商（管理台里填 `base_url` + `api_key` 的账号）如果提供 OpenAI 兼容视频接口（`POST /v1/videos` → `GET /v1/videos/{id}` → `/content`），同样走本页三条路由。上游的字段名差异（`id` / `task_id`、`status` / `state`）由网关兜住。

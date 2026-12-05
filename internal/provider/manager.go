@@ -19,6 +19,7 @@ import (
 	"web2api/internal/engine/custom"
 	"web2api/internal/engine/flow"
 	"web2api/internal/engine/flowmusic"
+	"web2api/internal/engine/geminiinteractions"
 	"web2api/internal/engine/geminiweb"
 	"web2api/internal/engine/teleagent"
 	"web2api/internal/engine/upstream"
@@ -261,6 +262,13 @@ func NewManager(cfg *config.Config, st *store.Store) (*Manager, error) {
 	if cfg.Engines.Custom.Enabled {
 		ec := custom.New(cfg.Engines.Custom, st)
 		m.register(ec.Name(), ec, ec)
+	}
+	// Gemini 官方 Interactions API 的视频生成（Omni Flash）：复用 gemini_api 的
+	// Key / Token / Proxy，不建账号池；模型目录只声明 Omni 视频模型。
+	if gi, err := geminiinteractions.New(cfg.GeminiAPI); err != nil {
+		return nil, fmt.Errorf("Gemini Interactions 视频引擎初始化失败: %w", err)
+	} else if gi != nil {
+		m.register(gi.Name(), gi, nil)
 	}
 	if m.engineA == nil && m.engineB == nil && !cfg.GeminiAPI.Enabled && len(m.engines) == 0 {
 		return nil, errors.New("至少启用一个后端（engine_geminiweb、engine_aistudio、engines 或 gemini_api）")

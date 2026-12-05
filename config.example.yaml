@@ -89,7 +89,10 @@ engine_aistudio:
   api_key: ""
   passthrough: true
 
-# 官方 Gemini 后端：独立于网页账号池，完整支持官方参数和事件
+# 官方 Gemini 后端：独立于网页账号池，完整支持官方参数和事件。
+# 填入 api_key 或 access_token 并启用后，也会启用 Omni Flash 视频引擎
+# （Interactions API）：gemini-omni-1.2-flash 与 gemini-omni-1.1-flash
+# 可通过 /v1/videos 使用；1.1 自 2026-12-03 起由 Google 自动转到 1.2。
 gemini_api:
   enabled: false
   base_url: "https://generativelanguage.googleapis.com"
