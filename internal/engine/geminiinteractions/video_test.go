@@ -143,3 +143,27 @@ func TestBuildInteractionRequestRejectsBadImage(t *testing.T) {
 		t.Fatalf("expected invalid image error, got %v", err)
 	}
 }
+
+func TestBuildInteractionRequestFallsBackToSize(t *testing.T) {
+	item, _ := resolveModel(DefaultModel)
+	payload, err := buildInteractionRequest(item, engine.VideoRequest{
+		Prompt: "x", Size: "1080p", AspectRatio: "9:16", DurationSeconds: 4,
+	})
+	if err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	format, _ := payload["response_format"].(map[string]any)
+	if format["resolution"] != "1080p" || format["duration"] != "4s" || format["aspect_ratio"] != "9:16" {
+		t.Fatalf("size should be used as resolution tier, got %v", format)
+	}
+	payload, err = buildInteractionRequest(item, engine.VideoRequest{
+		Prompt: "x", Resolution: "720p", Size: "1080p",
+	})
+	if err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	format, _ = payload["response_format"].(map[string]any)
+	if format["resolution"] != "720p" {
+		t.Fatalf("explicit resolution should win over size, got %v", format)
+	}
+}

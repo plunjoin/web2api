@@ -332,7 +332,12 @@ func buildInteractionRequest(item videoModel, request engine.VideoRequest) (map[
 	if ratio := normalizeAspectRatio(request.AspectRatio); ratio != "" {
 		format["aspect_ratio"] = ratio
 	}
-	if res := normalizeResolution(request.Resolution); res != "" {
+	resolution := request.Resolution
+	if strings.TrimSpace(resolution) == "" {
+		// olai 的 /v1/videos 请求把分辨率档位放在旧字段 size 里。
+		resolution = request.Size
+	}
+	if res := normalizeResolution(resolution); res != "" {
 		format["resolution"] = res
 	}
 	duration := item.Duration
