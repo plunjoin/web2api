@@ -52,6 +52,9 @@ func NonStreamResponse(req model.ChatRequest, res *model.ChatResult, usage model
 		resp.Choices[0].Message.ToolCalls = res.ToolCalls
 		resp.Choices[0].FinishReason = res.EffectiveFinishReason()
 	}
+	if res.Reasoning != "" {
+		resp.Choices[0].Message.ReasoningContent = res.Reasoning
+	}
 	resp.Usage = model.Usage{
 		PromptTokens:     int(usage.PromptTokens),
 		CompletionTokens: int(usage.CompletionTokens),
@@ -81,7 +84,7 @@ func NewStreamEncoder(req model.ChatRequest, w StreamWriter) *StreamEncoder {
 	}
 }
 
-// Sink 返回承接文本与工具调用增量的 model.StreamSink。
+// Sink 返回承接文本、思考与工具调用增量的 model.StreamSink。
 func (e *StreamEncoder) Sink() model.StreamSink {
 	return &chunkSink{
 		text: func(delta string) error {
@@ -89,6 +92,9 @@ func (e *StreamEncoder) Sink() model.StreamSink {
 		},
 		tool: func(tc model.ToolCallDelta) error {
 			return e.writeDelta(model.Delta{ToolCalls: []model.ToolCallDelta{tc}}, nil, nil)
+		},
+		reasoning: func(delta string) error {
+			return e.writeDelta(model.Delta{ReasoningContent: delta}, nil, nil)
 		},
 	}
 }
@@ -148,10 +154,11 @@ func (e *StreamEncoder) Finish(res *model.ChatResult, usage model.TokenUsage, in
 }
 
 // chunkSink 把增量分发到 chat.completion.chunk 编码器。
-// text / tool 任一为 nil 时对应类型的增量被丢弃。
+// text / tool / reasoning 任一为 nil 时对应类型的增量被丢弃。
 type chunkSink struct {
-	text func(string) error
-	tool func(model.ToolCallDelta) error
+	text      func(string) error
+	tool      func(model.ToolCallDelta) error
+	reasoning func(string) error
 }
 
 func (s *chunkSink) Text(delta string) error {
@@ -166,4 +173,11 @@ func (s *chunkSink) ToolCall(delta model.ToolCallDelta) error {
 		return nil
 	}
 	return s.tool(delta)
+}
+
+func (s *chunkSink) Reasoning(delta string) error {
+	if s.reasoning == nil {
+		return nil
+	}
+	return s.reasoning(delta)
 }

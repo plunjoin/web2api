@@ -56,6 +56,9 @@ type ChatResult struct {
 	ToolCalls []ToolCall
 	// FinishReason 上游结束原因（stop / length / tool_calls）；空表示未知。
 	FinishReason string
+	// Reasoning 是模型的思考文本。只有会产出思考的引擎填写，
+	// 流式场景的增量已通过 ReasoningSink 逐块下发。
+	Reasoning string
 }
 
 // EffectiveFinishReason 返回对外暴露的结束原因。上游没给时按是否有
@@ -184,6 +187,14 @@ type StreamSink interface {
 	ToolCall(delta ToolCallDelta) error
 }
 
+// ReasoningSink 是可选的流式输出目标：引擎产出思考增量时，
+// 只有实现了它的 sink 才接收。不放进 StreamSink，是为了不破坏
+// 已有的实现。
+type ReasoningSink interface {
+	// Reasoning 追加一段思考增量。
+	Reasoning(delta string) error
+}
+
 // TextSink 把只关心文本的回调包装成 StreamSink（工具调用增量被丢弃）。
 // fn 为 nil 时返回一个什么都丢弃的 sink，方便调用方免判空。
 func TextSink(fn ChatStreamFunc) StreamSink { return textSink{fn: fn} }
@@ -298,6 +309,8 @@ type Choice struct {
 type Message struct {
 	Role    string `json:"role"`
 	Content string `json:"content"`
+	// ReasoningContent 是模型的思考文本（思考模型）。
+	ReasoningContent string `json:"reasoning_content,omitempty"`
 	// Images 是部分 OpenAI 兼容上游（Gemini 官方 OpenAI 层、OpenRouter 等）
 	// 在生图模型响应里返回的图片。网关会把它转成 Markdown data URI 放回
 	// content，保持下游只依赖纯文本协议。
@@ -356,6 +369,8 @@ type ChChoice struct {
 type Delta struct {
 	Role    string `json:"role,omitempty"`
 	Content string `json:"content,omitempty"`
+	// ReasoningContent 是思考增量（思考模型）。
+	ReasoningContent string `json:"reasoning_content,omitempty"`
 	// ToolCalls 是工具调用的分块增量，可能一次携带多个 index。
 	ToolCalls []ToolCallDelta `json:"tool_calls,omitempty"`
 }

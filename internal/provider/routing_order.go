@@ -328,6 +328,18 @@ func (g *streamGate) ToolCall(delta model.ToolCallDelta) error {
 	return g.inner.ToolCall(delta)
 }
 
+// Reasoning 思考增量也算已经写出，避免换供应商后把两段思考拼到一起。
+// 内层没有实现 ReasoningSink 时只记「已写出」，增量本身丢弃。
+func (g *streamGate) Reasoning(delta string) error {
+	if delta != "" {
+		g.wrote.Store(true)
+	}
+	if r, ok := g.inner.(model.ReasoningSink); ok {
+		return r.Reasoning(delta)
+	}
+	return nil
+}
+
 func (g *streamGate) Wrote() bool { return g.wrote.Load() }
 
 // 保证 streamGate 满足 model.StreamSink。

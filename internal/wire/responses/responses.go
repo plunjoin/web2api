@@ -683,3 +683,6 @@ func (s *responsesSink) ToolCall(delta model.ToolCallDelta) error {
 	}
 	return s.tool(delta)
 }
+
+// Reasoning 思考增量。Responses 这条链路暂不编码思考事件，直接丢弃。
+func (s *responsesSink) Reasoning(string) error { return nil }

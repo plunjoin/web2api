@@ -143,6 +143,17 @@ func (t *timedSink) ToolCall(delta model.ToolCallDelta) error {
 	return t.inner.ToolCall(delta)
 }
 
+// Reasoning 思考的第一个增量也计入首字耗时。内层不接收思考时丢弃。
+func (t *timedSink) Reasoning(delta string) error {
+	if delta != "" {
+		t.mark()
+	}
+	if r, ok := t.inner.(model.ReasoningSink); ok {
+		return r.Reasoning(delta)
+	}
+	return nil
+}
+
 // TTFT 首字耗时；没有收到任何增量时返回 0。
 func (t *timedSink) TTFT() time.Duration {
 	t.mu.Lock()
