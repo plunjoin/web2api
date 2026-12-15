@@ -22,7 +22,7 @@ OpenAI 兼容 API。路由只有一条原则——**谁声明谁接**：模型�
   ——私有协议 + **WAA（BotGuard）纯 Go VM**（内嵌 goja JS 引擎执行官方解释器
   生成 proof，零浏览器依赖）。native 模式会把上游返回的 inline data 转成 data URI
   随 chat 响应带回，图片/音频类输出不需要额外端点；upstream 模式与第三方 Key 只能出文本
-- **订阅引擎（GPT / WorkBuddy）**：把订阅制 AI 编程工具的
+- **订阅引擎（GPT / WorkBuddy / Cursor）**：把订阅制 AI 编程工具的
   账号接入同一号池，每个引擎独立账号池与凭据管理：
   - **GPT（codex）**：OpenAI ChatGPT 订阅号（OAuth 授权或 `~/.codex/auth.json` 导入，
     Responses 协议，gpt-5.x / gpt-6 系列）
@@ -31,6 +31,9 @@ OpenAI 兼容 API。路由只有一条原则——**谁声明谁接**：模型�
     accessToken，OpenAI 协议透传）。额度按套餐/赠送/总计三窗口从上游实时读取，
     只有「总计」用尽才停号；路由优先花掉积分最快作废的账号，遇额度用尽 / 风控 /
     token 失效自动换号，全部不可用时该模型自然落到其它声明同名模型的引擎
+  - **Cursor**：Cursor 订阅号。管理台粘贴 access token 或用户 API key
+    （API key 首次使用时兑换成 token，只留在内存），走 agent API 直连。
+    思考内容从 `reasoning_content` 返回
 - **Flow（flow）**：`flow.google.com` 图片 / 视频生成。空闲账号默认每 25 分钟访问项目页续期 Cookie 并写回（`engines.flow.refresh_seconds`，可改为 20–30 分钟）；失败只记状态，不要用管理台「立即检查」代替续期。
 - **Flow Music（flowmusic）**：www.flowmusic.app 网页号（Lyria 3.5 / Lyria 3 Pro），
   `POST /v1/music/generations` 原生生成歌曲，**每次返回 A/B 两个版本**；支持纯音乐/歌词、
@@ -85,7 +88,7 @@ function calling 在 chat 与 responses 两个端点都可用：`tools` 与 `too
 (Base URL + sk-xxx)   web2api.exe 单二进制
                           ├── Gemini Web：gemini.google.com（Cookie 号池）
                           ├── AI Studio：aistudio.google.com（WAA 号池）
-                          ├── 订阅引擎：GPT / WorkBuddy
+                          ├── 订阅引擎：GPT / WorkBuddy / Cursor
                           ├── Flow Music：flowmusic.app（Lyria 音乐，A/B 两首）
                           └── 第三方 Key：custom（base_url + api_key）
 ```

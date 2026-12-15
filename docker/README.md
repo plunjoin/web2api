@@ -92,7 +92,7 @@ POST /admin/api/upgrade        启动独立升级任务
 |------|--------|------|
 | `WEB2API_PORT` | `8800` | 宿主机暴露端口 |
 | `WEB2API_API_KEYS` | `sk-web2api` | 种子 Key（逗号分隔多个） |
-| `WEB2API_DEFAULT_ENGINE` | `auto` | 路由：auto / geminiweb / aistudio / codex / workbuddy / workbuddy-ai / teleagent / flow / custom |
+| `WEB2API_DEFAULT_ENGINE` | `auto` | 路由：auto / geminiweb / aistudio / codex / workbuddy / workbuddy-ai / teleagent / cursor / flow / flowmusic / custom |
 | `WEB2API_PROXY` | （空） | 代理地址（Gemini Web 访问 Google） |
 
 ## 常用操作

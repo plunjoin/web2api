@@ -16,7 +16,7 @@ server:
   log_console: true                   # 同时输出到 stdout（systemd/Docker 采集）
 
 routing:
-  default_engine: "auto"           # auto | geminiweb | aistudio | codex | workbuddy | workbuddy-ai | teleagent | flow | flowmusic | custom
+  default_engine: "auto"           # auto | geminiweb | aistudio | codex | workbuddy | workbuddy-ai | teleagent | cursor | flow | flowmusic | custom
   engine_geminiweb_models: []      # 显式强制走 Gemini Web 的模型（支持前缀与 * 通配）
   engine_aistudio_models: []       # 显式强制走 AI Studio 的模型
   engine_models:                    # 订阅/第三方引擎的强制路由模型
@@ -102,7 +102,7 @@ gemini_api:
   timeout_seconds: 0               # 0 不限制总时长，允许长后台 SSE
 
 # ------------------------------------------------------------
-# 订阅引擎 + 第三方 Key：codex / workbuddy / custom
+# 订阅引擎 + 第三方 Key：codex / workbuddy / teleagent / cursor / custom
 # 每个引擎独立账号池，账号建议在管理台添加；
 # 启用后即可在 /v1/chat/completions 使用对应模型（模型名见管理台）
 #
@@ -149,6 +149,20 @@ engines:
     enabled: true
     proxy: ""
     accounts: []
+
+  # Cursor 订阅（agent API 直连）。管理台粘贴 access token 或用户 API key；
+  # API key 在首次使用时兑换成 token，只留在内存里。默认开启，只有显式 enabled: false 才关闭。
+  cursor:
+    enabled: true
+    proxy: ""
+    # version: "cli-2026.09.23-86fc751"  # 上报的客户端版本，留空就用这个默认值
+    accounts: []                   # 种子：token 与 api_key 至少填一个；team_id 可选
+    # accounts:
+    #   - name: "主号"
+    #     token: "eyJ..."            # access token
+    #   - name: "key 号"
+    #     api_key: "key_..."         # 用户 API key，首次使用时兑换
+    #     team_id: ""                # 只有凭据本身带团队信息时才填
 
   # Google Flow 原生引擎（flow.google.com，图片 / 视频生成）
   # 每次生成都依赖本机 Chrome / Edge 取 reCAPTCHA token；浏览器路径留空自动探测。
