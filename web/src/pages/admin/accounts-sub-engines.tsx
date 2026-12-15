@@ -785,6 +785,66 @@ export function AddTeleAgentDialog({ open, onOpenChange, onDone }: { open: boole
   )
 }
 
+/** Cursor：只有粘贴。access token 与用户 API key 都收，不校验格式。 */
+export function AddCursorDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (o: boolean) => void; onDone: () => void }) {
+  const [secret, setSecret] = useState('')
+  const [label, setLabel] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (!open) {
+      setSecret('')
+      setLabel('')
+    }
+  }, [open])
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const value = secret.trim()
+    if (!value) return
+    setBusy(true)
+    try {
+      // 三段式 JWT 当 access token，其余一律当 API key，由引擎首次使用时兑换。
+      const credentials = value.split('.').length === 3 ? { token: value } : { api_key: value }
+      await api('/admin/api/accounts', { method: 'POST', json: { engine: 'cursor', label: label.trim(), credentials } })
+      toast.success('账号已添加，正在初始化')
+      onOpenChange(false)
+      onDone()
+    } catch (err) {
+      toast.error((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[520px]">
+        <form onSubmit={submit} className="space-y-4">
+          <DialogHeader>
+            <DialogTitle className="text-[15px]">添加 Cursor 账号</DialogTitle>
+            <DialogDescription className="text-[13px]">粘贴 access token，或 Cursor 的用户 API key。API key 会在首次使用时兑换成 token，只留在内存里。</DialogDescription>
+          </DialogHeader>
+          <Field label="access token 或 API key" htmlFor="cursor-secret">
+            <Textarea id="cursor-secret" rows={3} required autoFocus spellCheck={false} value={secret} onChange={(e) => setSecret(e.target.value)} className="font-mono text-[11px]" />
+          </Field>
+          <Field label="名称（可选）" htmlFor="cursor-label">
+            <Input id="cursor-label" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="留空自动生成" />
+          </Field>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              取消
+            </Button>
+            <Button type="submit" disabled={busy || !secret.trim()}>
+              添加
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 /** 订阅引擎更新凭据弹窗（refresh_token / token）。 */
 export function SubCredsDialog({
   account,
@@ -795,7 +855,7 @@ export function SubCredsDialog({
   onOpenChange: (o: boolean) => void
   onDone: () => void
 }) {
-  const isTokenEngine = account?.engine === 'workbuddy' || account?.engine === 'workbuddy-ai' || account?.engine === 'teleagent'
+  const isTokenEngine = account?.engine === 'workbuddy' || account?.engine === 'workbuddy-ai' || account?.engine === 'teleagent' || account?.engine === 'cursor'
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   useEffect(() => {
@@ -806,7 +866,10 @@ export function SubCredsDialog({
     if (!account || !value.trim()) return
     setBusy(true)
     try {
-      const credentials = isTokenEngine ? { token: value.trim() } : { refresh_token: value.trim() }
+      const trimmed = value.trim()
+      // Cursor 同一栏既收 access token 也收 API key：三段式 JWT 当 token，其余当 api_key。
+      const credentials =
+        account.engine === 'cursor' ? (trimmed.split('.').length === 3 ? { token: trimmed } : { api_key: trimmed }) : isTokenEngine ? { token: trimmed } : { refresh_token: trimmed }
       await api(`/admin/api/accounts/${account.id}/credentials`, { method: 'PUT', json: { credentials } })
       toast.success('凭据已更新，账号重新初始化中')
       onOpenChange(false)
@@ -825,7 +888,7 @@ export function SubCredsDialog({
             <DialogTitle className="text-[15px]">更新凭据</DialogTitle>
             <DialogDescription className="text-[13px]">{account?.label} · 旧凭据会被替换，账号将重新初始化。</DialogDescription>
           </DialogHeader>
-          <Field label={account?.engine === 'teleagent' ? 'token（X-Token）' : isTokenEngine ? 'accessToken' : 'refresh_token'} htmlFor="sub-cred">
+          <Field label={account?.engine === 'teleagent' ? 'token（X-Token）' : account?.engine === 'cursor' ? 'access token 或 API key' : isTokenEngine ? 'accessToken' : 'refresh_token'} htmlFor="sub-cred">
             <Textarea id="sub-cred" rows={3} required autoFocus spellCheck={false} value={value} onChange={(e) => setValue(e.target.value)} className="font-mono text-[11px]" />
           </Field>
           <DialogFooter>

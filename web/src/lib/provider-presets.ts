@@ -88,6 +88,7 @@ export const ENGINE_PROVIDERS: Record<string, { icon: string; note?: string; sub
   codex: { icon: 'codex-color', note: 'ChatGPT 订阅', subscription: true },
   workbuddy: { icon: 'workbuddy-color', note: '订阅账号', subscription: true },
   teleagent: { icon: '', note: '天翼订阅', subscription: true },
+  cursor: { icon: 'cursor', note: '订阅', subscription: true },
   flow: { icon: 'google-color', note: 'Google Flow 图片/视频' },
   flowmusic: { icon: 'google-color', note: 'Google Flow Music 音乐' },
 }
