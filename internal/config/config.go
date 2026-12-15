@@ -66,6 +66,7 @@ type EnginesConfig struct {
 	Codex     CodexConfig     `yaml:"codex"`
 	WorkBuddy WorkBuddyConfig `yaml:"workbuddy"`
 	TeleAgent TeleAgentConfig `yaml:"teleagent"`
+	Cursor    CursorConfig    `yaml:"cursor"`    // Cursor 订阅引擎（agent API 直连）
 	Flow      FlowConfig      `yaml:"flow"`      // Google Flow 原生引擎
 	FlowMusic FlowMusicConfig `yaml:"flowmusic"` // Google Flow Music 音乐生成
 	Custom    CustomConfig    `yaml:"custom"`    // 第三方 OpenAI
@@ -249,6 +250,30 @@ type TeleAgentAccountConf struct {
 	Proxy      string `yaml:"proxy"`
 }
 
+// CursorConfig Cursor 订阅引擎：贴 access token 或用户 API key，走 agent API 的 Connect 双向流。
+//
+// Enabled 用指针区分「没写」和「明确关闭」：旧配置里没有 cursor 段，升级后不该因为
+// 缺一个键就把已经导入的账号判成「引擎未启用」。默认开启，只有显式写 enabled: false 才关闭。
+type CursorConfig struct {
+	Enabled  *bool               `yaml:"enabled"`
+	Proxy    string              `yaml:"proxy"`
+	Version  string              `yaml:"version"` // 上报的客户端版本，空则用引擎内置默认值
+	Accounts []CursorAccountConf `yaml:"accounts"`
+}
+
+// On 引擎是否启用：未配置时默认开启，显式 false 才关闭。
+func (c CursorConfig) On() bool { return c.Enabled == nil || *c.Enabled }
+
+// CursorAccountConf Cursor 种子账号。Token 与 APIKey 至少填一个：
+// API key 在首次使用时兑换成 access token，只留在内存里。
+type CursorAccountConf struct {
+	Name   string `yaml:"name"`
+	Token  string `yaml:"token"`
+	APIKey string `yaml:"api_key"`
+	TeamID string `yaml:"team_id"` // 可选；只有凭据本身带团队信息时才会上报团队头
+	Proxy  string `yaml:"proxy"`
+}
+
 // GeminiAPIConfig configures the official backend independently of web accounts.
 // TimeoutSeconds=0 allows long background event streams without a total deadline.
 type GeminiAPIConfig struct {
@@ -276,7 +301,7 @@ type ServerConfig struct {
 
 // RoutingConfig 模型路由配置。
 type RoutingConfig struct {
-	DefaultEngine   string   `yaml:"default_engine"`          // auto | geminiweb | aistudio | codex | workbuddy | workbuddy-ai | teleagent | flow | flowmusic | custom
+	DefaultEngine   string   `yaml:"default_engine"`          // auto | geminiweb | aistudio | codex | workbuddy | workbuddy-ai | teleagent | cursor | flow | flowmusic | custom
 	GeminiWebModels []string `yaml:"engine_geminiweb_models"` // 强制走 Gemini Web 的模型名（前缀匹配）
 	AIStudioModels  []string `yaml:"engine_aistudio_models"`  // 强制走 AI Studio 的模型名（前缀匹配）
 	// EngineModels 按引擎名指定强制路由的模型（如 codex: [gpt-*]），

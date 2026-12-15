@@ -99,6 +99,24 @@ func TestTeleAgentEnabledDefault(t *testing.T) {
 	}
 }
 
+// Cursor 与 TeleAgent 相同：旧配置没有 cursor 段时默认开启，显式 false 才关闭。
+func TestCursorEnabledDefault(t *testing.T) {
+	var cfg Config
+	if err := yaml.Unmarshal([]byte("server:\n  listen: ':8800'\n"), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.Engines.Cursor.On() {
+		t.Fatal("没有 cursor 段时应默认启用")
+	}
+	var off Config
+	if err := yaml.Unmarshal([]byte("engines:\n  cursor:\n    enabled: false\n"), &off); err != nil {
+		t.Fatal(err)
+	}
+	if off.Engines.Cursor.On() {
+		t.Fatal("显式 enabled: false 时应关闭")
+	}
+}
+
 // Flow 与 TeleAgent 相同：旧配置只写了其他引擎、没有 flow 段时仍默认开启。
 func TestFlowEnabledDefault(t *testing.T) {
 	raw := "engines:\n  codex:\n    enabled: true\n"

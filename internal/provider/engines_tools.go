@@ -4,6 +4,7 @@ import (
 	"web2api/internal/engine"
 	"web2api/internal/engine/aistudio"
 	"web2api/internal/engine/codex"
+	"web2api/internal/engine/cursor"
 	"web2api/internal/engine/custom"
 	"web2api/internal/engine/workbuddy"
 )
@@ -20,4 +21,5 @@ var (
 	_ engine.ToolEngine = (*aistudio.NativeEngine)(nil)
 	_ engine.ToolEngine = (*codex.Engine)(nil)
 	_ engine.ToolEngine = (*workbuddy.Engine)(nil)
+	_ engine.ToolEngine = (*cursor.Engine)(nil)
 )

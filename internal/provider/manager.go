@@ -16,6 +16,7 @@ import (
 	"web2api/internal/engine"
 	aistudio "web2api/internal/engine/aistudio"
 	"web2api/internal/engine/codex"
+	"web2api/internal/engine/cursor"
 	"web2api/internal/engine/custom"
 	"web2api/internal/engine/flow"
 	"web2api/internal/engine/flowmusic"
@@ -251,6 +252,10 @@ func NewManager(cfg *config.Config, st *store.Store) (*Manager, error) {
 		et := teleagent.New(cfg.Engines.TeleAgent, st)
 		m.register(et.Name(), et, et)
 	}
+	if cfg.Engines.Cursor.On() {
+		ec := cursor.New("cursor", cfg.Engines.Cursor.Proxy, cfg.Engines.Cursor.Version, st)
+		m.register(ec.Name(), ec, ec)
+	}
 	if cfg.Engines.Flow.On() {
 		ef := flow.New(cfg.Engines.Flow, st)
 		m.register(ef.Name(), ef, ef)
@@ -364,6 +369,15 @@ func (m *Manager) bootstrapAccounts(ctx context.Context) error {
 			})
 			_, _ = m.st.CreateAccount("teleagent", seedLabel("teleagent", firstNonEmpty(acc.Name, acc.Email)), creds, true)
 		}
+		for _, acc := range m.cfg.Engines.Cursor.Accounts {
+			if strings.TrimSpace(acc.Token) == "" && strings.TrimSpace(acc.APIKey) == "" {
+				continue
+			}
+			creds := engine.MarshalCompact(cursor.Credentials{
+				Token: acc.Token, APIKey: acc.APIKey, TeamID: acc.TeamID, Proxy: acc.Proxy,
+			})
+			_, _ = m.st.CreateAccount("cursor", seedLabel("cursor", acc.Name), creds, true)
+		}
 		for _, acc := range m.cfg.Engines.Custom.Accounts {
 			if strings.TrimSpace(acc.BaseURL) == "" || strings.TrimSpace(acc.APIKey) == "" {
 				continue
@@ -447,6 +461,16 @@ func (m *Manager) bootstrapAccounts(ctx context.Context) error {
 			if eng := m.teleagentEngine(); eng != nil {
 				var creds teleagent.Credentials
 				if json.Unmarshal([]byte(acc.Credentials), &creds) == nil && creds.Token != "" {
+					_ = eng.AddAccount(fmt.Sprintf("%d", acc.ID), acc.Label, creds)
+					if !acc.Enabled {
+						_ = eng.SetEnabled(fmt.Sprintf("%d", acc.ID), false)
+					}
+				}
+			}
+		case "cursor":
+			if eng := m.cursorEngine(); eng != nil {
+				var creds cursor.Credentials
+				if json.Unmarshal([]byte(acc.Credentials), &creds) == nil && (creds.Token != "" || creds.APIKey != "") {
 					_ = eng.AddAccount(fmt.Sprintf("%d", acc.ID), acc.Label, creds)
 					if !acc.Enabled {
 						_ = eng.SetEnabled(fmt.Sprintf("%d", acc.ID), false)
@@ -550,6 +574,15 @@ func (m *Manager) teleagentEngine() *teleagent.Engine {
 	if eng, ok := m.engines["teleagent"]; ok {
 		if t, ok := eng.(*teleagent.Engine); ok {
 			return t
+		}
+	}
+	return nil
+}
+
+func (m *Manager) cursorEngine() *cursor.Engine {
+	if eng, ok := m.engines["cursor"]; ok {
+		if c, ok := eng.(*cursor.Engine); ok {
+			return c
 		}
 	}
 	return nil
@@ -693,6 +726,8 @@ func (m *Manager) EngineProxy(name string) string {
 		return m.cfg.Engines.Codex.Proxy
 	case "workbuddy", "workbuddy-ai":
 		return m.cfg.Engines.WorkBuddy.Proxy
+	case "cursor":
+		return m.cfg.Engines.Cursor.Proxy
 	case "flow":
 		return m.cfg.Engines.Flow.Proxy
 	case "flowmusic":
@@ -981,8 +1016,27 @@ func (m *Manager) addAccountFromStorageState(req AccountInput) (store.Account, e
 			label = "Flow Music " + time.Now().Format("2006-01-02 15:04")
 		}
 		return m.addFlowMusicAccount(label, creds)
+	case "cursor":
+		var creds cursor.Credentials
+		if err := decodeEngineCredentials(req, &creds); err != nil {
+			return store.Account{}, err
+		}
+		if strings.TrimSpace(creds.Token) == "" && strings.TrimSpace(creds.APIKey) == "" {
+			return store.Account{}, errors.New("token 与 api_key 至少填一个")
+		}
+		if creds.Proxy == "" {
+			creds.Proxy = strings.TrimSpace(req.Proxy)
+		}
+		label := strings.TrimSpace(req.Label)
+		if label == "" {
+			label = strings.TrimSpace(req.Email)
+		}
+		if label == "" {
+			label = "Cursor " + time.Now().Format("2006-01-02 15:04")
+		}
+		return m.addCursorAccount(label, creds)
 	default:
-		return store.Account{}, fmt.Errorf("未知引擎: %s（支持 a、b、codex、workbuddy、teleagent、flow、flowmusic、custom）", req.Engine)
+		return store.Account{}, fmt.Errorf("未知引擎: %s（支持 a、b、codex、workbuddy、teleagent、cursor、flow、flowmusic、custom）", req.Engine)
 	}
 }
 
@@ -1075,6 +1129,27 @@ func (m *Manager) addTeleAgentAccount(label string, creds teleagent.Credentials)
 		return store.Account{}, errors.New("label 不能为空（且 token 里没有 accountName）")
 	}
 	acc, err := m.st.CreateAccount("teleagent", label, engine.MarshalCompact(creds), true)
+	if err != nil {
+		return store.Account{}, err
+	}
+	if err := eng.AddAccount(fmt.Sprintf("%d", acc.ID), acc.Label, creds); err != nil {
+		_ = m.st.UpdateAccountStatus(acc.ID, "error", err.Error())
+		return acc, nil
+	}
+	return acc, nil
+}
+
+// addCursorAccount 添加 cursor 账号（存储 + 入池）。
+func (m *Manager) addCursorAccount(label string, creds cursor.Credentials) (store.Account, error) {
+	eng := m.cursorEngine()
+	if eng == nil {
+		return store.Account{}, errors.New("cursor 引擎未启用（engines.cursor.enabled）")
+	}
+	label = strings.TrimSpace(label)
+	if label == "" {
+		return store.Account{}, errors.New("label 不能为空")
+	}
+	acc, err := m.st.CreateAccount("cursor", label, engine.MarshalCompact(creds), true)
 	if err != nil {
 		return store.Account{}, err
 	}
@@ -1212,6 +1287,32 @@ func (m *Manager) UpdateSubscriptionCredentials(id int64, credentials json.RawMe
 			return err
 		}
 		return m.teleagentEngine().ReplaceCredentials(fmt.Sprintf("%d", id), creds)
+	case "cursor":
+		var creds cursor.Credentials
+		if err := json.Unmarshal(credentials, &creds); err != nil {
+			return errors.New("credentials 不是合法 JSON")
+		}
+		if strings.TrimSpace(creds.Token) == "" && strings.TrimSpace(creds.APIKey) == "" {
+			return errors.New("credentials.token 与 credentials.api_key 至少填一个")
+		}
+		// 「更新凭据」只提交 token 或 api_key：代理与团队是入池时确定的，沿用旧值。
+		var old cursor.Credentials
+		if json.Unmarshal([]byte(acc.Credentials), &old) == nil {
+			if creds.Proxy == "" {
+				creds.Proxy = old.Proxy
+			}
+			if creds.TeamID == "" {
+				creds.TeamID = old.TeamID
+			}
+		}
+		if err := m.st.UpdateAccountCredentials(id, engine.MarshalCompact(creds)); err != nil {
+			return err
+		}
+		eng := m.cursorEngine()
+		if eng == nil {
+			return errors.New("cursor 引擎未启用")
+		}
+		return eng.ReplaceCredentials(fmt.Sprintf("%d", id), creds)
 	case "flow":
 		var creds flow.Credentials
 		if err := json.Unmarshal(credentials, &creds); err != nil {
@@ -1473,7 +1574,7 @@ func (m *Manager) CheckAccount(ctx context.Context, id int64) error {
 		}
 		_ = m.st.UpdateAccountStatus(id, "ok", "")
 		return nil
-	case "codex", "workbuddy", "workbuddy-ai", "flow", "flowmusic", "custom":
+	case "codex", "workbuddy", "workbuddy-ai", "cursor", "flow", "flowmusic", "custom":
 		// 订阅/第三方引擎：重建账号（重新初始化 token / 探测模型）
 		if err := m.UpdateSubscriptionCredentials(id, json.RawMessage(acc.Credentials)); err != nil {
 			return err
@@ -1987,7 +2088,7 @@ func (m *Manager) modelDisabled(modelName string) bool {
 // 命中后引擎不可用时不做跨引擎切换，避免误导性错误。
 func isSubscriptionEngine(name string) bool {
 	switch name {
-	case "codex", "workbuddy", "workbuddy-ai", "teleagent", "flow", "flowmusic", "custom":
+	case "codex", "workbuddy", "workbuddy-ai", "teleagent", "cursor", "flow", "flowmusic", "custom":
 		return true
 	}
 	return false
@@ -3168,6 +3269,7 @@ func (m *Manager) EngineMetaList() []EngineMeta {
 		{Name: "workbuddy", Describe: "腾讯 WorkBuddy（国服 copilot.tencent.com，积分智能路由）", Enabled: m.engines["workbuddy"] != nil, AccountPool: true, OAuth: "start+poll", Credential: "token / refresh_token（国服 copilot.tencent.com）"},
 		{Name: "workbuddy-ai", Describe: "WorkBuddy AI（国际服 www.workbuddy.ai，积分智能路由）", Enabled: m.engines["workbuddy-ai"] != nil, AccountPool: true, OAuth: "start+poll", Credential: "token / refresh_token（国际服 www.workbuddy.ai）"},
 		{Name: "teleagent", Describe: "TeleAgent（天翼 AI 星辰超级智能体，GLM 系列）", Enabled: m.engines["teleagent"] != nil, AccountPool: true, OAuth: "authorize", Credential: "token（浏览器登录授权，或本机导入 scripts/import-teleagent-accounts.go）"},
+		{Name: "cursor", Describe: "Cursor（订阅，agent API 直连）", Enabled: m.engines["cursor"] != nil, AccountPool: true, Credential: "access token 或用户 API key（API key 首次使用时兑换成 token）"},
 		{Name: "flow", Describe: "Google Flow（flow.google.com，图片 / 视频生成）", Enabled: m.engines["flow"] != nil, AccountPool: true, Credential: "Google Cookie（Cookie header / storage-state.json 的 cookies；可选 project_id、proxy）"},
 		{Name: "flowmusic", Describe: "Google Flow Music（flowmusic.app，Lyria 3.5 / Lyria 3 Pro 音乐生成）", Enabled: m.engines["flowmusic"] != nil, AccountPool: true, Credential: "Supabase 会话：sb-sb-auth-token.0/.1 Cookie、session JSON 或 refresh_token；apikey（公开 anon key，可放配置 engines.flowmusic.anon_key）"},
 		{Name: "custom", Describe: "第三方 OpenAI 兼容 Key（支持常见供应商余额查询）", Enabled: m.engines["custom"] != nil, AccountPool: true, Credential: "base_url + api_key；余额：MiniMax/OpenRouter/硅基流动/DeepSeek/Sub2API/NewAPI 等"},

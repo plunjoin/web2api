@@ -625,7 +625,7 @@ func (a *API) handleUpdateCredentials(w http.ResponseWriter, r *http.Request) {
 		}
 		setAudit(r, "account:"+strconv.FormatInt(id, 10)+" "+acc.Label, "更新 Gemini Cookie")
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
-	case "codex", "workbuddy", "workbuddy-ai", "teleagent", "flow", "flowmusic", "custom":
+	case "codex", "workbuddy", "workbuddy-ai", "teleagent", "cursor", "flow", "flowmusic", "custom":
 		var req struct {
 			Credentials json.RawMessage `json:"credentials"`
 		}
